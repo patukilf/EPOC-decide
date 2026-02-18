@@ -1,0 +1,3349 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>EPOC-Decide — Decisión clínica en EPOC estable</title>
+  <meta name="description"
+    content="EPOC-Decide: herramienta de apoyo a la toma de decisiones clínicas en EPOC estable basada en GesEPOC 2025 y GOLD 2025.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@700&display=swap"
+    rel="stylesheet">
+  <!-- jsPDF for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.0/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    /* =============================================
+   ROOT & PALETTE
+   ============================================= */
+    :root {
+      --bg-body: #0F172A;
+      --bg-surface: #1E293B;
+      --bg-card: #1E293B;
+      --bg-elevated: #334155;
+      --accent: #06B6D4;
+      --accent-glow: rgba(6, 182, 212, .25);
+      --accent-dark: #0891B2;
+      --accent-soft: rgba(6, 182, 212, .10);
+      --green: #22C55E;
+      --green-glow: rgba(34, 197, 94, .15);
+      --red: #EF4444;
+      --red-glow: rgba(239, 68, 68, .12);
+      --amber: #F59E0B;
+      --amber-glow: rgba(245, 158, 11, .12);
+      --orange: #F97316;
+      --orange-glow: rgba(249, 115, 22, .12);
+      --purple: #A78BFA;
+      --purple-glow: rgba(167, 139, 250, .12);
+      --rose: #FB7185;
+      --text: #F1F5F9;
+      --text-muted: #94A3B8;
+      --text-dim: #64748B;
+      --border: rgba(148, 163, 184, .15);
+      --border-accent: rgba(6, 182, 212, .3);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, .3);
+      --shadow-md: 0 4px 16px rgba(0, 0, 0, .35);
+      --shadow-lg: 0 12px 40px rgba(0, 0, 0, .5);
+      --shadow-glow: 0 0 30px var(--accent-glow);
+      --radius: 16px;
+      --radius-sm: 10px;
+      --radius-xs: 6px;
+      --transition: .3s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg-body);
+      color: var(--text);
+      min-height: 100vh;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* =============================================
+   HEALTHCARE NOTICE BANNER
+   ============================================= */
+    .health-banner {
+      background: linear-gradient(90deg, rgba(239, 68, 68, .08), rgba(245, 158, 11, .06));
+      border-bottom: 1px solid rgba(239, 68, 68, .2);
+      padding: .55rem 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      font-size: .7rem;
+      color: #FCA5A5;
+      text-align: center;
+      line-height: 1.4;
+    }
+
+    .health-banner .hb-icon {
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    /* =============================================
+   HEADER
+   ============================================= */
+    .app-header {
+      position: relative;
+      padding: 2.5rem 1.5rem 2.25rem;
+      text-align: center;
+      background: linear-gradient(135deg, #0C4A6E 0%, #164E63 40%, #1E293B 100%);
+      overflow: hidden;
+      border-bottom: 1px solid var(--border-accent);
+    }
+
+    .app-header::before {
+      content: '';
+      position: absolute;
+      top: -80px;
+      right: -60px;
+      width: 280px;
+      height: 280px;
+      background: radial-gradient(circle, rgba(6, 182, 212, .12) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .app-header::after {
+      content: '';
+      position: absolute;
+      bottom: -60px;
+      left: -40px;
+      width: 200px;
+      height: 200px;
+      background: radial-gradient(circle, rgba(34, 197, 94, .08) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+
+    .header-content {
+      position: relative;
+      z-index: 1;
+    }
+
+    .header-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 62px;
+      height: 62px;
+      background: linear-gradient(135deg, var(--accent), #0E7490);
+      border-radius: 18px;
+      font-size: 1.8rem;
+      margin-bottom: .85rem;
+      box-shadow: 0 4px 24px var(--accent-glow);
+    }
+
+    .app-name {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-size: 2.8rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      line-height: 1.1;
+      color: #FFFFFF;
+      text-shadow: 0 2px 12px rgba(6, 182, 212, 0.5), 0 4px 24px rgba(6, 182, 212, 0.3), 0 0 40px rgba(103, 232, 249, 0.2);
+    }
+
+    .app-tagline {
+      font-size: .95rem;
+      color: #7DD3FC;
+      margin-top: .35rem;
+      font-weight: 500;
+    }
+
+    .app-desc {
+      font-size: .8rem;
+      color: var(--text-muted);
+      margin-top: .3rem;
+      max-width: 520px;
+      margin-left: auto;
+      margin-right: auto;
+      line-height: 1.45;
+    }
+
+    .badge-row {
+      display: flex;
+      justify-content: center;
+      gap: .5rem;
+      margin-top: .85rem;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .25rem .7rem;
+      border-radius: 50px;
+      font-size: .68rem;
+      font-weight: 600;
+      background: rgba(6, 182, 212, .12);
+      color: var(--accent);
+      border: 1px solid rgba(6, 182, 212, .25);
+    }
+
+    /* =============================================
+   DISCLAIMER
+   ============================================= */
+    .disclaimer {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: .6rem 1.25rem;
+      font-size: .68rem;
+      color: var(--text-dim);
+      text-align: center;
+      line-height: 1.4;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* =============================================
+   CONTAINER
+   ============================================= */
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 1.5rem 1rem 4rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* =============================================
+   CARDS
+   ============================================= */
+    .card {
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: box-shadow var(--transition), transform var(--transition);
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+    }
+
+    .card-form {
+      background: linear-gradient(145deg, #1E3A5F 0%, #1E293B 100%);
+      border: 1px solid rgba(6, 182, 212, .2);
+      box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, .04);
+    }
+
+    .card-form:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(6, 182, 212, .08);
+    }
+
+    .card-clasif {
+      background: linear-gradient(145deg, #312E81 0%, #1E1B4B 100%);
+      border: 1px solid rgba(167, 139, 250, .2);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-clasif:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(167, 139, 250, .1);
+    }
+
+    .card-reco {
+      background: linear-gradient(145deg, #064E3B 0%, #022C22 100%);
+      border: 1px solid rgba(34, 197, 94, .2);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-reco:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(34, 197, 94, .1);
+    }
+
+    /* Report card */
+    .card-report {
+      background: linear-gradient(145deg, #44403C 0%, #292524 100%);
+      border: 1px solid rgba(245, 158, 11, .2);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-report:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(245, 158, 11, .08);
+    }
+
+    .card-header {
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: .65rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-header .icon-box {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.05rem;
+      flex-shrink: 0;
+    }
+
+    .card-form .icon-box {
+      background: linear-gradient(135deg, var(--accent), #0E7490);
+    }
+
+    .card-clasif .icon-box {
+      background: linear-gradient(135deg, #8B5CF6, #6D28D9);
+    }
+
+    .card-reco .icon-box {
+      background: linear-gradient(135deg, var(--green), #16A34A);
+    }
+
+    .card-report .icon-box {
+      background: linear-gradient(135deg, var(--amber), #D97706);
+    }
+
+    .card-header h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+    }
+
+    .card-form .card-header h2 {
+      color: #7DD3FC;
+    }
+
+    .card-clasif .card-header h2 {
+      color: #C4B5FD;
+    }
+
+    .card-reco .card-header h2 {
+      color: #86EFAC;
+    }
+
+    .card-report .card-header h2 {
+      color: #FCD34D;
+    }
+
+    .card-body {
+      padding: 1.5rem;
+    }
+
+    /* =============================================
+   FORM ELEMENTS
+   ============================================= */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.1rem;
+    }
+
+    @media (max-width: 600px) {
+      .form-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: .35rem;
+    }
+
+    .form-group.full-width {
+      grid-column: 1 / -1;
+    }
+
+    .form-group label {
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: .3rem;
+    }
+
+    .form-group label .lbl-icon {
+      font-size: .85rem;
+    }
+
+    .form-group label .optional {
+      font-weight: 400;
+      color: var(--text-dim);
+      font-size: .7rem;
+    }
+
+    .form-group input[type="number"],
+    .form-group select {
+      padding: .65rem .85rem;
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-size: .88rem;
+      font-family: inherit;
+      color: var(--text);
+      background: rgba(15, 23, 42, .6);
+      transition: border-color var(--transition), box-shadow var(--transition);
+      min-height: 46px;
+      appearance: none;
+      -webkit-appearance: none;
+    }
+
+    .form-group input[type="number"]::placeholder {
+      color: var(--text-dim);
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .form-group input.invalid {
+      border-color: var(--red);
+      box-shadow: 0 0 0 3px var(--red-glow);
+    }
+
+    .form-group select option {
+      background: var(--bg-surface);
+      color: var(--text);
+    }
+
+    .form-section {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      margin-top: .5rem;
+    }
+
+    .form-section .sec-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .75rem;
+      flex-shrink: 0;
+    }
+
+    .form-section .sec-icon.teal {
+      background: var(--accent-soft);
+    }
+
+    .form-section .sec-icon.purple {
+      background: var(--purple-glow);
+    }
+
+    .form-section span {
+      font-size: .75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--text-muted);
+    }
+
+    .form-section::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .check-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .6rem;
+      padding-top: .2rem;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+      cursor: pointer;
+      font-size: .82rem;
+      color: var(--text-muted);
+      min-height: 44px;
+      padding: .3rem .7rem;
+      border-radius: var(--radius-xs);
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, .4);
+      transition: all var(--transition);
+    }
+
+    .check-item:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .check-item input[type="checkbox"],
+    .check-item input[type="radio"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    /* =============================================
+   BUTTONS
+   ============================================= */
+    .btn-row {
+      display: flex;
+      gap: .75rem;
+      flex-wrap: wrap;
+      margin-top: .75rem;
+    }
+
+    .btn {
+      padding: .75rem 2rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: .88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      transition: all var(--transition);
+      min-height: 50px;
+      letter-spacing: .2px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #0E7490);
+      color: #FFF;
+      box-shadow: 0 4px 16px var(--accent-glow);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 6px 24px rgba(6, 182, 212, .4);
+      transform: translateY(-2px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background: var(--bg-elevated);
+      color: var(--text-muted);
+      border: 1.5px solid var(--border);
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--accent);
+      color: var(--text);
+    }
+
+    .btn-amber {
+      background: linear-gradient(135deg, var(--amber), #D97706);
+      color: #1C1917;
+      box-shadow: 0 4px 16px var(--amber-glow);
+    }
+
+    .btn-amber:hover {
+      box-shadow: 0 6px 24px rgba(245, 158, 11, .35);
+      transform: translateY(-2px);
+    }
+
+    .btn-amber:active {
+      transform: translateY(0);
+    }
+
+    .btn-sm {
+      padding: .55rem 1.25rem;
+      font-size: .8rem;
+      min-height: 40px;
+    }
+
+    @media (max-width: 600px) {
+      .btn {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+
+    /* =============================================
+   ERROR BOX
+   ============================================= */
+    .error-box {
+      background: var(--red-glow);
+      border: 1px solid rgba(239, 68, 68, .4);
+      border-left: 4px solid var(--red);
+      border-radius: var(--radius-sm);
+      padding: .85rem 1rem .85rem 1.1rem;
+      font-size: .82rem;
+      color: #FCA5A5;
+      line-height: 1.55;
+      display: none;
+      margin-bottom: 1rem;
+    }
+
+    .error-box.visible {
+      display: flex;
+      gap: .65rem;
+      align-items: flex-start;
+    }
+
+    .error-box .err-icon {
+      font-size: 1.2rem;
+      flex-shrink: 0;
+      margin-top: .1rem;
+    }
+
+    .error-box ul {
+      margin-left: 1rem;
+      margin-top: .25rem;
+    }
+
+    /* =============================================
+   RESULTS
+   ============================================= */
+    .results-section {
+      display: none;
+    }
+
+    .results-section.visible {
+      display: block;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .35rem .8rem;
+      border-radius: 50px;
+      font-size: .76rem;
+      font-weight: 700;
+      white-space: nowrap;
+      letter-spacing: .3px;
+    }
+
+    .chip-low {
+      background: var(--green-glow);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, .35);
+    }
+
+    .chip-high {
+      background: var(--red-glow);
+      color: #FCA5A5;
+      border: 1px solid rgba(239, 68, 68, .35);
+    }
+
+    .chip-blue {
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid var(--border-accent);
+    }
+
+    .chip-amber {
+      background: var(--amber-glow);
+      color: var(--amber);
+      border: 1px solid rgba(245, 158, 11, .35);
+    }
+
+    .chip-orange {
+      background: var(--orange-glow);
+      color: var(--orange);
+      border: 1px solid rgba(249, 115, 22, .35);
+    }
+
+    .chip-purple {
+      background: var(--purple-glow);
+      color: var(--purple);
+      border: 1px solid rgba(167, 139, 250, .35);
+    }
+
+    .result-block {
+      margin-bottom: 1.25rem;
+    }
+
+    .result-block:last-child {
+      margin-bottom: 0;
+    }
+
+    .result-block h3 {
+      font-size: .82rem;
+      font-weight: 700;
+      margin-bottom: .5rem;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+    }
+
+    .card-clasif .result-block h3 {
+      color: #C4B5FD;
+    }
+
+    .card-reco .result-block h3 {
+      color: #86EFAC;
+    }
+
+    .result-block .criteria-list {
+      font-size: .8rem;
+      color: var(--text-muted);
+      margin-left: 1.2rem;
+      margin-top: .3rem;
+      list-style: none;
+    }
+
+    .result-block .criteria-list li {
+      margin-bottom: .2rem;
+      position: relative;
+      padding-left: .1rem;
+    }
+
+    .result-block .criteria-list li::before {
+      content: '→';
+      position: absolute;
+      left: -.9rem;
+      color: var(--red);
+    }
+
+    /* Alert boxes */
+    .alert-box {
+      display: flex;
+      gap: .75rem;
+      align-items: flex-start;
+      padding: .85rem 1rem;
+      border-radius: var(--radius-sm);
+      font-size: .82rem;
+      line-height: 1.55;
+      margin-top: .5rem;
+      border: 1px solid;
+    }
+
+    .alert-box .alert-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+    }
+
+    .alert-box .alert-body {
+      flex: 1;
+    }
+
+    .alert-eos-high {
+      background: var(--orange-glow);
+      border-color: rgba(249, 115, 22, .3);
+      color: #FDBA74;
+    }
+
+    .alert-eos-high .alert-icon {
+      background: rgba(249, 115, 22, .2);
+    }
+
+    .alert-eos-mid {
+      background: var(--amber-glow);
+      border-color: rgba(245, 158, 11, .3);
+      color: #FCD34D;
+    }
+
+    .alert-eos-mid .alert-icon {
+      background: rgba(245, 158, 11, .2);
+    }
+
+    .alert-eos-low {
+      background: var(--green-glow);
+      border-color: rgba(34, 197, 94, .3);
+      color: #86EFAC;
+    }
+
+    .alert-eos-low .alert-icon {
+      background: rgba(34, 197, 94, .2);
+    }
+
+    .alert-asthma {
+      background: rgba(244, 63, 94, .1);
+      border-color: rgba(244, 63, 94, .3);
+      color: #FDA4AF;
+    }
+
+    .alert-asthma .alert-icon {
+      background: rgba(244, 63, 94, .2);
+    }
+
+    .alert-info {
+      background: var(--accent-soft);
+      border-color: var(--border-accent);
+      color: #7DD3FC;
+    }
+
+    .alert-info .alert-icon {
+      background: rgba(6, 182, 212, .15);
+    }
+
+    /* Treatment hero */
+    .rx-hero {
+      position: relative;
+      background: linear-gradient(135deg, rgba(6, 182, 212, .12), rgba(34, 197, 94, .08));
+      border: 1.5px solid rgba(6, 182, 212, .3);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      margin-top: .5rem;
+      font-size: .9rem;
+      font-weight: 500;
+      color: var(--text);
+      line-height: 1.6;
+      box-shadow: 0 0 20px rgba(6, 182, 212, .08);
+    }
+
+    .rx-hero strong {
+      font-weight: 700;
+      color: #67E8F9;
+    }
+
+    .rx-hero .rx-label {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      font-size: .68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      color: var(--accent);
+      margin-bottom: .3rem;
+    }
+
+    /* Follow-up */
+    .followup-toggle {
+      margin-top: .75rem;
+      padding-top: .75rem;
+      border-top: 1px dashed rgba(148, 163, 184, .15);
+    }
+
+    .followup-content {
+      display: none;
+      margin-top: .5rem;
+    }
+
+    .followup-content.visible {
+      display: block;
+    }
+
+    /* Reminders */
+    .reminders-box {
+      background: rgba(15, 23, 42, .4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: .85rem 1.1rem;
+      margin-top: .5rem;
+    }
+
+    .reminders-box ul {
+      list-style: none;
+      margin: 0;
+      font-size: .82rem;
+      color: var(--text-muted);
+    }
+
+    .reminders-box ul li {
+      padding: .3rem 0;
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+    }
+
+    .reminders-box ul li .rem-icon {
+      font-size: .9rem;
+      flex-shrink: 0;
+      margin-top: .1rem;
+    }
+
+    /* =============================================
+   REPORT TEXTAREA
+   ============================================= */
+    .report-area {
+      width: 100%;
+      min-height: 180px;
+      background: rgba(15, 23, 42, .7);
+      border: 1px solid rgba(245, 158, 11, .2);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: 'Consolas', 'Courier New', monospace;
+      font-size: .8rem;
+      line-height: 1.5;
+      padding: 1rem;
+      resize: vertical;
+    }
+
+    .report-area:focus {
+      outline: none;
+      border-color: var(--amber);
+      box-shadow: 0 0 0 3px var(--amber-glow);
+    }
+
+    .copy-feedback {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--green);
+      opacity: 0;
+      transition: opacity .3s;
+      margin-left: .5rem;
+    }
+
+    .copy-feedback.show {
+      opacity: 1;
+    }
+
+    /* =============================================
+   RESPONSIVE
+   ============================================= */
+    @media (max-width: 600px) {
+      .health-banner {
+        font-size: .65rem;
+        padding: .5rem .75rem;
+        line-height: 1.3;
+      }
+
+      .app-name {
+        font-size: 2.1rem;
+        letter-spacing: 0px;
+      }
+
+      .app-header {
+        padding: 1.5rem 1rem 1.25rem;
+      }
+
+      .app-tagline {
+        font-size: .85rem;
+      }
+
+      .app-desc {
+        font-size: .75rem;
+        line-height: 1.4;
+      }
+
+      .card-body {
+        padding: 1rem;
+      }
+
+      .header-icon {
+        width: 50px;
+        height: 50px;
+        border-radius: 14px;
+      }
+
+      .badge {
+        font-size: .64rem;
+        padding: .22rem .6rem;
+      }
+
+      .form-grid {
+        gap: .9rem;
+      }
+
+      .btn {
+        font-size: .82rem;
+        padding: .7rem 1.5rem;
+      }
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: var(--bg-body);
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: var(--bg-elevated);
+      border-radius: 3px;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Collapsible explanations */
+    .explain-details {
+      margin-top: .5rem;
+    }
+
+    .explain-details summary {
+      font-size: .75rem;
+      font-weight: 600;
+      color: var(--accent);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .3rem .6rem;
+      border-radius: var(--radius-xs);
+      background: var(--accent-soft);
+      border: 1px solid rgba(6, 182, 212, .15);
+      transition: all var(--transition);
+      list-style: none;
+    }
+
+    .explain-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .explain-details summary::before {
+      content: '📖';
+      font-size: .8rem;
+    }
+
+    .explain-details summary:hover {
+      background: rgba(6, 182, 212, .18);
+      border-color: var(--accent);
+    }
+
+    .explain-details[open] summary {
+      margin-bottom: .4rem;
+      border-color: var(--accent);
+    }
+
+    .explain-body {
+      font-size: .76rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, .5);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-xs);
+      padding: .65rem .85rem;
+    }
+
+    .explain-body .ref {
+      display: inline;
+      font-size: .68rem;
+      font-weight: 600;
+      color: var(--text-dim);
+      font-style: italic;
+    }
+
+    /* Teaching Mode Toggle */
+    .teaching-mode-toggle {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      font-size: .8rem;
+      color: var(--text-muted);
+    }
+
+    .teaching-mode-toggle label {
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 44px;
+      height: 24px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--bg-elevated);
+      transition: .4s;
+      border-radius: 24px;
+      border: 1.5px solid var(--border);
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: var(--text-dim);
+      transition: .4s;
+      border-radius: 50%;
+    }
+
+    input:checked+.slider {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    input:checked+.slider:before {
+      transform: translateX(20px);
+      background-color: white;
+    }
+
+    /* Coherence Alerts */
+    .coherence-alert {
+      display: flex;
+      align-items: flex-start;
+      gap: .65rem;
+      padding: .75rem .9rem;
+      border-radius: var(--radius-sm);
+      font-size: .78rem;
+      line-height: 1.5;
+      margin-bottom: .6rem;
+      border-left: 3px solid;
+    }
+
+    .coherence-alert .coh-icon {
+      font-size: 1.1rem;
+      flex-shrink: 0;
+    }
+
+    .coherence-alert.unlikely {
+      background: rgba(239, 68, 68, .08);
+      border-color: var(--red);
+      color: #FCA5A5;
+    }
+
+    .coherence-alert.warning {
+      background: var(--amber-glow);
+      border-color: var(--amber);
+      color: #FCD34D;
+    }
+
+    .coherence-alert.info {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #7DD3FC;
+    }
+
+    /* Teaching Mode Elements */
+    .criteria-highlight {
+      background: rgba(34, 197, 94, .06);
+      border: 1px solid rgba(34, 197, 94, .2);
+      border-radius: var(--radius-xs);
+      padding: .7rem .85rem;
+      margin-top: .6rem;
+      font-size: .78rem;
+    }
+
+    .criteria-highlight p {
+      margin-bottom: .4rem;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .crit-met {
+      display: inline-flex;
+      align-items: center;
+      padding: .2rem .6rem;
+      background: rgba(34, 197, 94, .12);
+      border: 1px solid rgba(34, 197, 94, .3);
+      border-radius: 50px;
+      font-size: .72rem;
+      color: var(--green);
+      margin-right: .4rem;
+      margin-bottom: .3rem;
+    }
+
+    .what-if {
+      background: rgba(167, 139, 250, .08);
+      border: 1px solid rgba(167, 139, 250, .25);
+      border-left: 3px solid var(--purple);
+      border-radius: var(--radius-xs);
+      padding: .7rem .85rem;
+      margin-top: .6rem;
+      font-size: .78rem;
+      color: var(--purple);
+      line-height: 1.5;
+    }
+
+    /* =============================================
+   REFERRAL & ICS SECTIONS
+   ============================================= */
+    .alert-urgent {
+      background: linear-gradient(135deg, rgba(239, 68, 68, .15), rgba(220, 38, 38, .08));
+      border: 2px solid rgba(239, 68, 68, .5);
+      border-left: 5px solid var(--red);
+      border-radius: var(--radius-sm);
+      padding: 1rem 1.15rem;
+      font-size: .85rem;
+      line-height: 1.55;
+      color: #FCA5A5;
+      animation: pulseUrgent 2s ease-in-out infinite;
+      margin-bottom: .75rem;
+    }
+
+    @keyframes pulseUrgent {
+
+      0%,
+      100% {
+        box-shadow: 0 0 8px rgba(239, 68, 68, .2);
+      }
+
+      50% {
+        box-shadow: 0 0 20px rgba(239, 68, 68, .4);
+      }
+    }
+
+    .alert-urgent .urgent-header {
+      font-size: 1rem;
+      font-weight: 800;
+      margin-bottom: .4rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .alert-referral {
+      background: linear-gradient(135deg, rgba(245, 158, 11, .1), rgba(6, 182, 212, .06));
+      border: 1.5px solid rgba(245, 158, 11, .35);
+      border-left: 4px solid var(--amber);
+      border-radius: var(--radius-sm);
+      padding: .9rem 1.1rem;
+      font-size: .82rem;
+      line-height: 1.55;
+      color: #FCD34D;
+      margin-bottom: .75rem;
+    }
+
+    .alert-referral .ref-header {
+      font-size: .9rem;
+      font-weight: 700;
+      margin-bottom: .35rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .alert-primary-care {
+      background: rgba(34, 197, 94, .08);
+      border: 1px solid rgba(34, 197, 94, .25);
+      border-left: 4px solid var(--green);
+      border-radius: var(--radius-sm);
+      padding: .85rem 1rem;
+      font-size: .82rem;
+      line-height: 1.55;
+      color: #86EFAC;
+      margin-bottom: .75rem;
+    }
+
+    .ics-section {
+      background: linear-gradient(135deg, rgba(249, 115, 22, .08), rgba(245, 158, 11, .05));
+      border: 1.5px solid rgba(249, 115, 22, .25);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      margin-top: .75rem;
+    }
+
+    .ics-section .ics-header {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .85rem;
+      font-weight: 700;
+      color: var(--orange);
+      margin-bottom: .65rem;
+    }
+
+    .exacerbation-section {
+      background: linear-gradient(135deg, rgba(239, 68, 68, .1), rgba(245, 158, 11, .06));
+      border: 1.5px solid rgba(239, 68, 68, .25);
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      margin-top: .75rem;
+    }
+
+    .exacerbation-section .exac-header {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .85rem;
+      font-weight: 700;
+      color: #FCA5A5;
+      margin-bottom: .65rem;
+    }
+
+    .exac-prescription {
+      background: linear-gradient(135deg, rgba(6, 182, 212, .12), rgba(34, 197, 94, .08));
+      border: 1.5px solid rgba(6, 182, 212, .3);
+      border-radius: var(--radius-sm);
+      padding: .85rem 1rem;
+      margin-top: .5rem;
+      font-size: .85rem;
+      color: var(--text);
+    }
+
+    .exac-prescription strong {
+      color: #67E8F9;
+    }
+
+    .exac-warning {
+      background: rgba(245, 158, 11, .1);
+      border: 1px solid rgba(245, 158, 11, .25);
+      border-radius: var(--radius-xs);
+      padding: .6rem .85rem;
+      margin-top: .5rem;
+      font-size: .76rem;
+      color: #FCD34D;
+      display: flex;
+      align-items: flex-start;
+      gap: .5rem;
+    }
+
+    .card-derivation {
+      background: linear-gradient(145deg, #4C1D95 0%, #1E1B4B 50%, #0F172A 100%);
+      border: 1px solid rgba(167, 139, 250, .25);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-derivation:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(167, 139, 250, .1);
+    }
+
+    .card-derivation .icon-box {
+      background: linear-gradient(135deg, #EF4444, #B91C1C);
+    }
+
+    .card-derivation .card-header h2 {
+      color: #DDD6FE;
+    }
+
+    .referral-criteria-list {
+      list-style: none;
+      margin: .4rem 0 0 .5rem;
+      padding: 0;
+      font-size: .78rem;
+    }
+
+    .referral-criteria-list li {
+      padding: .2rem 0;
+      display: flex;
+      align-items: flex-start;
+      gap: .4rem;
+      color: var(--text-muted);
+    }
+
+    .referral-criteria-list li .crit-icon {
+      flex-shrink: 0;
+      margin-top: .1rem;
+    }
+
+    .conditional-group {
+      overflow: hidden;
+      max-height: 0;
+      opacity: 0;
+      transition: max-height .4s ease, opacity .3s ease, margin .3s ease;
+      margin-top: 0;
+    }
+
+    .conditional-group.show {
+      max-height: 600px;
+      opacity: 1;
+      margin-top: .5rem;
+    }
+
+    /* =============================================
+   MODE TOGGLE BAR
+   ============================================= */
+    .mode-bar {
+      display: flex;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: .75rem 1rem 0;
+      gap: .5rem;
+    }
+
+    .mode-btn {
+      flex: 1;
+      padding: .85rem 1rem;
+      border: 2px solid var(--border);
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      font-family: inherit;
+      font-size: .88rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      transition: all var(--transition);
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      border-bottom: none;
+      min-height: 52px;
+    }
+
+    .mode-btn:hover {
+      color: var(--text);
+      background: var(--bg-elevated);
+    }
+
+    .mode-btn.active-estable {
+      background: linear-gradient(135deg, #0C4A6E, #164E63);
+      color: #7DD3FC;
+      border-color: rgba(6, 182, 212, .4);
+      box-shadow: 0 -2px 12px rgba(6, 182, 212, .15);
+    }
+
+    .mode-btn.active-agudizacion {
+      background: linear-gradient(135deg, #312E81, #1E1B4B);
+      color: #FCD34D;
+      border-color: rgba(99, 102, 241, .4);
+      box-shadow: 0 -2px 12px rgba(99, 102, 241, .15);
+    }
+
+    .mode-content {
+      display: none;
+    }
+
+    .mode-content.active {
+      display: block;
+    }
+
+    /* =============================================
+   EXACERBATION MODULE THEME
+   ============================================= */
+    .card-exac-form {
+      background: linear-gradient(145deg, #1E1B4B 0%, #1E293B 60%, #0F172A 100%);
+      border: 1px solid rgba(99, 102, 241, .18);
+      box-shadow: var(--shadow-md), inset 0 1px 0 rgba(255, 255, 255, .03);
+    }
+
+    .card-exac-form:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(99, 102, 241, .06);
+    }
+
+    .card-exac-form .icon-box {
+      background: linear-gradient(135deg, #F59E0B, #D97706);
+    }
+
+    .card-exac-form .card-header h2 {
+      color: #E0E7FF;
+    }
+
+    .card-exac-result {
+      background: linear-gradient(145deg, #1A1A2E 0%, #16213E 60%, #0F172A 100%);
+      border: 1px solid rgba(99, 102, 241, .15);
+      box-shadow: var(--shadow-md);
+    }
+
+    .card-exac-result:hover {
+      box-shadow: var(--shadow-lg), 0 0 40px rgba(99, 102, 241, .06);
+    }
+
+    .card-exac-result .icon-box {
+      background: linear-gradient(135deg, #6366F1, #4F46E5);
+    }
+
+    .card-exac-result .card-header h2 {
+      color: #C7D2FE;
+    }
+
+    .severity-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .65rem 1.4rem;
+      border-radius: 50px;
+      font-size: .95rem;
+      font-weight: 800;
+      letter-spacing: .4px;
+    }
+
+    .severity-grave {
+      background: linear-gradient(135deg, rgba(239, 68, 68, .25), rgba(185, 28, 28, .15));
+      color: #FCA5A5;
+      border: 2px solid rgba(239, 68, 68, .5);
+      animation: pulseUrgent 2s ease-in-out infinite;
+    }
+
+    .severity-moderada {
+      background: linear-gradient(135deg, rgba(245, 158, 11, .2), rgba(217, 119, 6, .1));
+      color: #FCD34D;
+      border: 2px solid rgba(245, 158, 11, .4);
+    }
+
+    .severity-leve {
+      background: linear-gradient(135deg, rgba(34, 197, 94, .15), rgba(22, 163, 74, .08));
+      color: #86EFAC;
+      border: 2px solid rgba(34, 197, 94, .35);
+    }
+
+    .rx-card {
+      background: rgba(15, 23, 42, .5);
+      border: 1px solid var(--border);
+      border-left: 4px solid;
+      border-radius: var(--radius-sm);
+      padding: .85rem 1.1rem;
+      margin-top: .6rem;
+      font-size: .84rem;
+      line-height: 1.6;
+    }
+
+    .rx-card.rx-bronco {
+      border-left-color: var(--accent);
+    }
+
+    .rx-card.rx-cortico {
+      border-left-color: var(--amber);
+    }
+
+    .rx-card.rx-abx {
+      border-left-color: var(--purple);
+    }
+
+    .rx-card.rx-noabx {
+      border-left-color: var(--green);
+    }
+
+    .rx-card .rx-title {
+      font-weight: 700;
+      margin-bottom: .3rem;
+      display: flex;
+      align-items: center;
+      gap: .4rem;
+    }
+
+    .rx-card .rx-drug {
+      font-weight: 700;
+      color: #67E8F9;
+    }
+
+    .rx-card .rx-dose {
+      color: var(--text);
+    }
+
+    .rx-card .rx-note {
+      font-size: .76rem;
+      color: var(--text-muted);
+      margin-top: .3rem;
+      font-style: italic;
+    }
+
+    .plan-card {
+      border: 2px solid;
+      border-radius: var(--radius);
+      padding: 1.1rem 1.25rem;
+      margin-top: .75rem;
+    }
+
+    .plan-grave {
+      border-color: rgba(239, 68, 68, .5);
+      background: rgba(239, 68, 68, .08);
+    }
+
+    .plan-moderada {
+      border-color: rgba(245, 158, 11, .35);
+      background: rgba(245, 158, 11, .06);
+    }
+
+    .plan-leve {
+      border-color: rgba(34, 197, 94, .25);
+      background: rgba(34, 197, 94, .05);
+    }
+
+    .plan-card h4 {
+      font-size: .9rem;
+      font-weight: 700;
+      margin-bottom: .4rem;
+      display: flex;
+      align-items: center;
+      gap: .45rem;
+    }
+
+    .plan-card p,
+    .plan-card ul {
+      font-size: .82rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .plan-card ul {
+      margin: .3rem 0 0 1.2rem;
+    }
+
+    .tooltip-trigger {
+      cursor: help;
+      border-bottom: 1px dashed var(--text-dim);
+      font-size: .72rem;
+      color: var(--text-dim);
+    }
+
+    .slider-group {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+    }
+
+    .slider-group input[type="range"] {
+      flex: 1;
+      accent-color: var(--red);
+      height: 6px;
+    }
+
+    .slider-value {
+      min-width: 32px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 1.1rem;
+      color: var(--text);
+    }
+
+    /* Expandable info box (replaces broken title tooltip) */
+    .info-expand {
+      display: inline-block;
+      cursor: pointer;
+      font-size: .7rem;
+      color: #67E8F9;
+      background: rgba(6, 182, 212, .12);
+      padding: .15rem .55rem;
+      border-radius: 20px;
+      margin-left: .4rem;
+      transition: all var(--transition);
+      user-select: none;
+    }
+
+    .info-expand:hover {
+      background: rgba(6, 182, 212, .22);
+    }
+
+    .info-expand-content {
+      display: none;
+      margin-top: .4rem;
+      padding: .6rem .8rem;
+      background: rgba(6, 182, 212, .06);
+      border: 1px solid rgba(6, 182, 212, .15);
+      border-radius: var(--radius-sm);
+      font-size: .74rem;
+      color: var(--text-muted);
+      line-height: 1.55;
+    }
+
+    .info-expand-content.open {
+      display: block;
+    }
+
+    /* Results two-column grid */
+    .exac-results-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: .75rem;
+    }
+
+    @media (min-width: 640px) {
+      .exac-results-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+
+    .exac-results-grid .result-block {
+      background: rgba(15, 23, 42, .4);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: .9rem 1rem;
+    }
+
+    .exac-results-grid .result-block.full-width {
+      grid-column: 1 / -1;
+    }
+
+    /* Teaching mode explanation blocks */
+    .teach-block {
+      display: none;
+      margin-top: .5rem;
+      padding: .6rem .85rem;
+      background: linear-gradient(135deg, rgba(99, 102, 241, .08), rgba(139, 92, 246, .06));
+      border: 1px solid rgba(139, 92, 246, .2);
+      border-radius: var(--radius-sm);
+      font-size: .76rem;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+
+    .teach-block strong {
+      color: #A78BFA;
+    }
+
+    .teach-block.visible {
+      display: block;
+    }
+
+    .teach-block::before {
+      content: '📖 ';
+    }
+
+    /* Premium exac buttons hover */
+    #btnExCalc:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, .45);
+      filter: brightness(1.08);
+    }
+
+    #btnExCalc:active {
+      transform: translateY(0);
+    }
+
+    #btnExClear:hover {
+      background: rgba(51, 65, 85, .7);
+      color: var(--text);
+      border-color: rgba(148, 163, 184, .3);
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ==========================================
+     HEALTHCARE NOTICE BANNER
+     ========================================== -->
+  <div class="health-banner">
+    <span class="hb-icon">🏥</span>
+    <span>Aplicación sanitaria de apoyo a la decisión clínica · <strong>No es producto sanitario certificado</strong> ·
+      No sustituye el juicio clínico ni las guías completas · Verificar indicaciones, contraindicaciones y situación
+      individual del paciente.</span>
+  </div>
+
+  <!-- ==========================================
+     HEADER
+     ========================================== -->
+  <header class="app-header">
+    <div class="header-content">
+      <div class="header-icon">
+        <svg width="60" height="60" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="lungGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" style="stop-color:#67E8F9;stop-opacity:1" />
+              <stop offset="50%" style="stop-color:#06B6D4;stop-opacity:1" />
+              <stop offset="100%" style="stop-color:#0891B2;stop-opacity:1" />
+            </linearGradient>
+          </defs>
+          <path d="M 35,30 Q 25,35 25,50 Q 25,70 30,85 Q 32,90 38,92 Q 42,88 45,80 Q 48,65 48,50 Q 48,35 40,30 Z"
+            fill="url(#lungGrad)" opacity="0.95" />
+          <path d="M 65,30 Q 72,35 72,50 Q 72,65 75,80 Q 78,88 82,92 Q 88,90 90,85 Q 95,70 95,50 Q 95,35 85,30 Z"
+            fill="url(#lungGrad)" opacity="0.95" />
+          <rect x="57" y="15" width="6" height="20" fill="#06B6D4" rx="2" />
+          <path d="M 35,45 L 42,50 M 35,55 L 40,58" stroke="white" stroke-width="1.5" opacity="0.6"
+            stroke-linecap="round" />
+          <path d="M 68,55 L 75,65 L 88,45" stroke="#FFF" stroke-width="6" fill="none" stroke-linecap="round"
+            stroke-linejoin="round" />
+          <path d="M 68,55 L 75,65 L 88,45" stroke="#0E7490" stroke-width="4" fill="none" stroke-linecap="round"
+            stroke-linejoin="round" />
+        </svg>
+      </div>
+      <div class="app-name">EPOC-Decide</div>
+      <p class="app-tagline">Decisión clínica basada en evidencia</p>
+      <p class="app-desc">Clasificación automática y plan terapéutico en EPOC estable y agudización según GesEPOC 2025,
+        GOLD 2025 e INFAC Vol.33.</p>
+      <div class="badge-row">
+        <span class="badge">📘 GesEPOC 2025</span>
+        <span class="badge">🌍 GOLD 2025</span>
+        <span class="badge">💊 INFAC Vol.33</span>
+        <span class="badge">🔒 100% Local</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================
+     MODE TOGGLE
+     ========================================== -->
+  <div class="mode-bar">
+    <button class="mode-btn active-estable" id="btnModeEstable" type="button">🫁 EPOC Estable</button>
+    <button class="mode-btn" id="btnModeAgudizacion" type="button">🔥 Agudización</button>
+  </div>
+
+  <!-- ==========================================
+     MODE: EPOC ESTABLE
+     ========================================== -->
+  <div class="mode-content active" id="mode-estable">
+    <main class="container">
+
+      <!-- ==========================================
+       CARD 1 — DATOS DEL PACIENTE
+       ========================================== -->
+      <section class="card card-form" id="card-datos">
+        <div class="card-header">
+          <div class="icon-box">📋</div>
+          <h2>Datos del Paciente</h2>
+        </div>
+        <div class="card-body">
+          <div id="error-box" class="error-box" role="alert">
+            <span class="err-icon">🚫</span>
+            <div id="error-content"></div>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="fev1"><span class="lbl-icon">🌬️</span> FEV₁ post-BD (% predicho)</label>
+              <input type="number" id="fev1" min="0" max="120" step="1" placeholder="0 – 120">
+            </div>
+            <div class="form-group">
+              <label for="mmrc"><span class="lbl-icon">😮‍💨</span> Escala mMRC (disnea)</label>
+              <select id="mmrc">
+                <option value="">Seleccionar…</option>
+                <option value="0">0 — Solo con ejercicio intenso</option>
+                <option value="1">1 — Al caminar rápido o subir cuesta</option>
+                <option value="2">2 — Camina más lento que personas de su edad</option>
+                <option value="3">3 — Se para al caminar &lt;100 m</option>
+                <option value="4">4 — Disnea al vestirse/desvestirse</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="cat"><span class="lbl-icon">📝</span> CAT <span class="optional">(opcional,
+                  0–40)</span></label>
+              <input type="number" id="cat" min="0" max="40" step="1" placeholder="Vacío si no disponible">
+              <details class="cat-help" style="margin-top:.4rem;">
+                <summary
+                  style="font-size:.72rem;color:var(--accent);cursor:pointer;display:inline-flex;align-items:center;gap:.3rem;">
+                  <span style="font-size:.85rem;">ℹ️</span> ¿Cómo se calcula el CAT?
+                </summary>
+                <div
+                  style="font-size:.72rem;line-height:1.5;color:var(--text-muted);background:rgba(15,23,42,.4);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--radius-xs);padding:.6rem .75rem;margin-top:.3rem;">
+                  <strong>COPD Assessment Test (CAT):</strong> cuestionario de 8 preguntas que evalúa el impacto de la
+                  EPOC en la vida diaria. Cada ítem se puntúa de 0 a 5 (0 = sin afectación, 5 = máxima afectación):<br>
+                  <ul style="margin:.3rem 0 .3rem 1.2rem;padding:0;">
+                    <li>Tos</li>
+                    <li>Flema/esputo</li>
+                    <li>Opresión torácica</li>
+                    <li>Disnea al subir cuestas/escaleras</li>
+                    <li>Limitación actividades domésticas</li>
+                    <li>Confianza para salir de casa</li>
+                    <li>Calidad del sueño</li>
+                    <li>Nivel de energía</li>
+                  </ul>
+                  <strong>Suma total (0–40):</strong> &lt;10 bajo impacto, 10–20 moderado, 21–30 alto, ≥30 muy alto.
+                  <br>
+                  <em style="font-size:.68rem;color:var(--text-dim);">Ref: Jones PW et al., Eur Respir J 2009; validado
+                    en
+                    español.</em>
+                </div>
+              </details>
+            </div>
+            <div class="form-group">
+              <label for="eos"><span class="lbl-icon">🩸</span> Eosinófilos sangre (céls/µL)</label>
+              <input type="number" id="eos" min="0" max="5000" step="1" placeholder="0 – 5000">
+            </div>
+            <div class="form-section">
+              <div class="sec-icon teal">⚡</div>
+              <span>Exacerbaciones último año</span>
+            </div>
+            <div class="form-group">
+              <label for="exMod"><span class="lbl-icon">🟡</span> Nº moderadas <span class="optional">(corticoide/ATB,
+                  sin
+                  ingreso)</span></label>
+              <input type="number" id="exMod" min="0" step="1" placeholder="0">
+            </div>
+            <div class="form-group">
+              <label for="exGrave"><span class="lbl-icon">🔴</span> Nº graves <span class="optional">(ingreso /
+                  urgencias
+                  + insuf. resp.)</span></label>
+              <input type="number" id="exGrave" min="0" step="1" placeholder="0">
+            </div>
+            <div class="form-section">
+              <div class="sec-icon purple">🏥</div>
+              <span>Rasgos y comorbilidades</span>
+            </div>
+            <div class="form-group">
+              <label><span class="lbl-icon">🫁</span> Bronquitis crónica</label>
+              <div class="check-group">
+                <label class="check-item"><input type="checkbox" id="bronquitis"> Sí</label>
+              </div>
+              <details class="cat-help" style="margin-top:.4rem;">
+                <summary
+                  style="font-size:.72rem;color:var(--accent);cursor:pointer;display:inline-flex;align-items:center;gap:.3rem;">
+                  <span style="font-size:.85rem;">ℹ️</span> Definición clínica
+                </summary>
+                <div
+                  style="font-size:.72rem;line-height:1.5;color:var(--text-muted);background:rgba(15,23,42,.4);border:1px solid var(--border);border-left:3px solid var(--accent);border-radius:var(--radius-xs);padding:.6rem .75rem;margin-top:.3rem;">
+                  Según las guías <strong>GesEPOC 2025</strong>, la bronquitis crónica se define clínicamente por la
+                  presencia de <strong>tos y expectoración</strong> (producción de esputo) durante al menos <strong>3
+                    meses consecutivos en dos años sucesivos</strong>.
+                </div>
+              </details>
+            </div>
+            <div class="form-group">
+              <label><span class="lbl-icon">🚬</span> Tabaquismo</label>
+              <div class="check-group">
+                <label class="check-item"><input type="radio" name="tabaco" value="activo"> Activo</label>
+                <label class="check-item"><input type="radio" name="tabaco" value="ex"> Exfumador</label>
+                <label class="check-item"><input type="radio" name="tabaco" value="nunca"> Nunca</label>
+              </div>
+            </div>
+            <div class="form-group full-width">
+              <label><span class="lbl-icon">💨</span> Diagnóstico de asma concomitante</label>
+              <div class="check-group">
+                <label class="check-item"><input type="checkbox" id="asma"> Sí</label>
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btnCalc" type="button"><span>📊</span> Calcular</button>
+              <button class="btn btn-secondary" id="btnClear" type="button"><span>🗑️</span> Limpiar</button>
+            </div>
+          </div>
+      </section>
+
+      <!-- ==========================================
+       CARD 2 — CLASIFICACIÓN
+       ========================================== -->
+      <section class="card card-clasif results-section" id="card-clasif">
+        <div class="card-header">
+          <div class="icon-box">🏷️</div>
+          <h2>Clasificación</h2>
+          <div class="teaching-mode-toggle" style="margin-left: auto;">
+            <label class="switch">
+              <input type="checkbox" id="teachingMode">
+              <span class="slider"></span>
+            </label>
+            <label for="teachingMode">🎓 Modo Docencia</label>
+          </div>
+        </div>
+        <div class="card-body" id="clasif-body"></div>
+      </section>
+
+      <!-- ==========================================
+       CARD 3 — RECOMENDACIONES
+       ========================================== -->
+      <section class="card card-reco results-section" id="card-reco">
+        <div class="card-header">
+          <div class="icon-box">💊</div>
+          <h2>Recomendaciones</h2>
+        </div>
+        <div class="card-body" id="reco-body"></div>
+      </section>
+
+      <!-- ==========================================
+       CARD 4 — INFORME PARA HCE
+       ========================================== -->
+      <section class="card card-report results-section" id="card-report">
+        <div class="card-header">
+          <div class="icon-box">📄</div>
+          <h2>Informe para Historia Clínica</h2>
+        </div>
+        <div class="card-body">
+          <p style="font-size:.8rem;color:var(--text-muted);margin-bottom:.75rem;">Texto resumido listo para copiar y
+            pegar en la historia clínica electrónica.</p>
+          <textarea class="report-area" id="reportArea" readonly></textarea>
+          <div class="btn-row" style="margin-top:.75rem;">
+            <button class="btn btn-amber btn-sm" id="btnCopy" type="button"><span>📋</span> Copiar al
+              portapapeles</button>
+            <button class="btn btn-primary btn-sm" id="btnExportPDF" type="button"><span>📄</span> Descargar
+              PDF</button>
+            <span class="copy-feedback" id="copyFeedback">✅ Copiado</span>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div><!-- end mode-estable -->
+
+  <!-- ==========================================
+     MODE: AGUDIZACIÓN
+     ========================================== -->
+  <div class="mode-content" id="mode-agudizacion">
+    <main class="container">
+
+      <!-- CARD: Formulario Agudización -->
+      <section class="card card-exac-form">
+        <div class="card-header">
+          <div class="icon-box">🔥</div>
+          <h2>Valoración de Agudización EPOC</h2>
+          <div class="teaching-mode-toggle" style="margin-left: auto;">
+            <label class="switch">
+              <input type="checkbox" id="exTeachingModeForm">
+              <span class="slider"></span>
+            </label>
+            <label for="exTeachingModeForm">🎓 Docencia</label>
+          </div>
+        </div>
+        <p style="font-size:.78rem;color:var(--text-dim);margin:-.3rem 0 .8rem;">
+          Módulo para Atención Primaria · Sin acceso a gasometría arterial · Basado en clínica y signos vitales ·
+          GOLD 2025 / INFAC Vol.33
+        </p>
+        <div class="card-body">
+
+          <!-- ─── A. Constantes Vitales ─── -->
+          <div style="margin-bottom:1.2rem;">
+            <h3 style="color:#67E8F9;font-size:.85rem;margin-bottom:.8rem;display:flex;align-items:center;gap:.4rem;">
+              <span style="font-size:1rem;">🩺</span> A. Constantes Vitales y Escalas
+            </h3>
+
+            <div class="form-group" style="margin-bottom:1rem;">
+              <label for="exDiesnea"><span class="lbl-icon">😮‍💨</span> Disnea (Escala EVA) <span
+                  class="required">*</span></label>
+              <p
+                style="font-size:.72rem;color:var(--text-dim);margin:.15rem 0 .5rem;line-height:1.5;padding-left:1.6rem;">
+                Escala Visual Analógica: <strong style="color:#86EFAC;">0</strong> = sin disnea ·
+                <strong style="color:#FCD34D;">5</strong> = moderada, limita actividad ·
+                <strong style="color:#FCA5A5;">10</strong> = máxima, insoportable en reposo
+              </p>
+              <div class="slider-group">
+                <span style="font-size:.7rem;color:var(--text-dim);">0</span>
+                <input type="range" id="exDiesnea" min="0" max="10" value="0" step="1">
+                <span style="font-size:.7rem;color:var(--text-dim);">10</span>
+                <span class="slider-value" id="exDisneaVal">0</span>
+              </div>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="exFR"><span class="lbl-icon">🫁</span> Frecuencia Respiratoria (rpm) <span
+                    class="required">*</span></label>
+                <input type="number" id="exFR" placeholder="12 – 40" min="4" max="60" step="1">
+              </div>
+              <div class="form-group">
+                <label for="exFC"><span class="lbl-icon">💓</span> Frecuencia Cardíaca (lpm) <span
+                    class="required">*</span></label>
+                <input type="number" id="exFC" placeholder="40 – 200" min="30" max="250" step="1">
+              </div>
+              <div class="form-group">
+                <label for="exSatO2"><span class="lbl-icon">🩸</span> SatO₂ (%) <span class="required">*</span></label>
+                <input type="number" id="exSatO2" placeholder="80 – 100" min="50" max="100" step="1">
+              </div>
+              <div class="form-group">
+                <label for="exTemp"><span class="lbl-icon">🌡️</span> Temperatura (ºC) <span
+                    class="required">*</span></label>
+                <input type="number" id="exTemp" placeholder="35.0 – 41.0" min="34" max="42" step="0.1">
+              </div>
+            </div>
+          </div>
+
+          <!-- ─── B. Criterios de Anthonisen ─── -->
+          <div style="margin-bottom:1.2rem;padding-top:.8rem;border-top:1px solid var(--border);">
+            <h3 style="color:#FCD34D;font-size:.85rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.4rem;">
+              <span style="font-size:1rem;">📋</span> B. Síntomas Cardinales (Criterios de Anthonisen)
+            </h3>
+            <div class="check-group" style="gap:.4rem;">
+              <label class="check-item">
+                <input type="checkbox" id="symptom_dyspnea"> ¿Ha empeorado su disnea habitual?
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="symptom_sputum_vol"> ¿Ha aumentado el volumen del esputo?
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="symptom_purulence"> ¿Es el esputo purulento (amarillo/verde)?
+              </label>
+            </div>
+          </div>
+
+          <!-- ─── C. Factores de Riesgo y Alertas ─── -->
+          <div style="margin-bottom:1rem;padding-top:.8rem;border-top:1px solid var(--border);">
+            <h3 style="color:#94A3B8;font-size:.85rem;margin-bottom:.6rem;display:flex;align-items:center;gap:.4rem;">
+              <span style="font-size:1rem;">⚡</span> C. Factores de Riesgo y Alertas
+            </h3>
+            <div class="check-group" style="gap:.4rem;">
+              <label class="check-item">
+                <input type="checkbox" id="risk_pseudomonas"> ¿Riesgo de Pseudomonas?
+                <span class="info-expand" id="btnPseudoInfo">ⓘ Ver criterios</span>
+              </label>
+              <div class="info-expand-content" id="pseudoInfoBox">
+                <strong>Factores de riesgo de Pseudomonas aeruginosa:</strong>
+                <ul style="margin:.3rem 0 0 1rem;">
+                  <li>Hospitalización reciente (< 90 días)</li>
+                  <li>> 3 ciclos de antibióticos en el último año</li>
+                  <li>Bronquiectasias conocidas</li>
+                  <li>Aislamiento previo de Pseudomonas en esputo</li>
+                  <li>EPOC muy grave (FEV₁ < 30%)</li>
+                </ul>
+              </div>
+              <label class="check-item">
+                <input type="checkbox" id="allergy_beta"> ¿Alergia a Betalactámicos?
+              </label>
+              <label class="check-item">
+                <input type="checkbox" id="severe_copd"> ¿EPOC Grave basal (FEV₁ &lt; 50%)?
+              </label>
+
+              <div style="margin-top:.4rem;padding-top:.5rem;border-top:1px dashed rgba(239,68,68,.2);">
+                <p style="font-size:.7rem;color:#FCA5A5;margin-bottom:.4rem;font-weight:600;">🚨 Señales de alarma (Red
+                  Flags)</p>
+                <label class="check-item" style="border-color:rgba(239,68,68,.2);">
+                  <input type="checkbox" id="red_flag_mental"> ¿Confusión, letargia o agitación?
+                </label>
+                <label class="check-item" style="border-color:rgba(239,68,68,.2);">
+                  <input type="checkbox" id="red_flag_hemo"> ¿Inestabilidad hemodinámica?
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Error box exacerbation -->
+          <div class="error-box" id="ex-error-box">
+            <div class="error-header">
+              <span>⚠️</span>
+              <strong>Datos incompletos</strong>
+            </div>
+            <div id="ex-error-content"></div>
+          </div>
+
+          <div class="btn-row" style="margin-top:.6rem;">
+            <button id="btnExCalc" type="button"
+              style="flex:1;padding:.85rem 1.5rem;font-size:.88rem;font-weight:700;border:none;border-radius:12px;cursor:pointer;color:#fff;background:linear-gradient(135deg,#F59E0B,#D97706);box-shadow:0 4px 15px rgba(245,158,11,.3);transition:all .2s ease;letter-spacing:.3px;">🔥
+              Valorar Agudización</button>
+            <button id="btnExClear" type="button"
+              style="padding:.85rem 1.2rem;font-size:.85rem;font-weight:600;border:1px solid var(--border);border-radius:12px;cursor:pointer;color:var(--text-muted);background:rgba(30,41,59,.6);transition:all .2s ease;">🧹
+              Limpiar</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- CARD: Resultado Agudización -->
+      <section class="card card-exac-result results-section" id="card-exac-result">
+        <div class="card-header">
+          <div class="icon-box">📋</div>
+          <h2>Resultado: Plan de Acción</h2>
+          <div class="teaching-mode-toggle" style="margin-left: auto;">
+            <label class="switch">
+              <input type="checkbox" id="exTeachingMode">
+              <span class="slider"></span>
+            </label>
+            <label for="exTeachingMode">🎓 Modo Docencia</label>
+          </div>
+        </div>
+        <div class="card-body" id="exac-result-body"></div>
+      </section>
+
+      <!-- CARD: Informe Agudización -->
+      <section class="card card-exac-result results-section" id="card-exac-report">
+        <div class="card-header">
+          <div class="icon-box">📄</div>
+          <h2>Informe para HCE</h2>
+        </div>
+        <div class="card-body">
+          <textarea class="report-area" id="exReportArea" rows="12" readonly></textarea>
+          <div class="btn-group" style="margin-top:.5rem;">
+            <button class="btn-secondary" id="btnExCopy" type="button">📋 Copiar al portapapeles</button>
+          </div>
+          <div class="copy-feedback" id="exCopyFeedback">✅ Informe copiado!</div>
+        </div>
+      </section>
+
+    </main>
+  </div><!-- end mode-agudizacion -->
+
+  <script>
+    /* =================================================================
+       PulmoClic — JavaScript (100% local, sin backend)
+       ================================================================= */
+    (function () {
+      'use strict';
+
+      const $ = id => document.getElementById(id);
+      const fev1El = $('fev1'), mmrcEl = $('mmrc'), catEl = $('cat'),
+        eosEl = $('eos'), exModEl = $('exMod'), exGraveEl = $('exGrave'),
+        bronqEl = $('bronquitis'), asmaEl = $('asma'),
+        errorBox = $('error-box'), errorContent = $('error-content'),
+        btnCalc = $('btnCalc'), btnClear = $('btnClear'),
+        cardClasif = $('card-clasif'), cardReco = $('card-reco'),
+        cardReport = $('card-report'),
+        clasifBody = $('clasif-body'), recoBody = $('reco-body'),
+        reportArea = $('reportArea'), btnCopy = $('btnCopy'),
+        copyFeedback = $('copyFeedback'),
+        teachingModeToggle = $('teachingMode'),
+        btnExportPDF = $('btnExportPDF');
+
+      function getTabaco() {
+        const c = document.querySelector('input[name="tabaco"]:checked');
+        return c ? c.value : null;
+      }
+
+      // ─── VALIDACIÓN ───────────────────────────────────────────────
+      function validate() {
+        const errors = [];
+        document.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
+        const fev1 = parseFloat(fev1El.value), mmrc = mmrcEl.value,
+          eos = parseFloat(eosEl.value), exMod = parseFloat(exModEl.value),
+          exGrave = parseFloat(exGraveEl.value);
+
+        if (fev1El.value === '' || isNaN(fev1) || fev1 < 0 || fev1 > 120) {
+          errors.push('FEV₁ es obligatorio (0–120%).'); fev1El.classList.add('invalid');
+        }
+        if (mmrc === '') { errors.push('mMRC es obligatorio.'); mmrcEl.classList.add('invalid'); }
+        if (eosEl.value === '' || isNaN(eos) || eos < 0 || eos > 5000) {
+          errors.push('Eosinófilos es obligatorio (0–5000 céls/µL).'); eosEl.classList.add('invalid');
+        }
+        if (exModEl.value === '' || isNaN(exMod) || exMod < 0) {
+          errors.push('Nº exacerbaciones moderadas es obligatorio (≥0).'); exModEl.classList.add('invalid');
+        }
+        if (exGraveEl.value === '' || isNaN(exGrave) || exGrave < 0) {
+          errors.push('Nº exacerbaciones graves es obligatorio (≥0).'); exGraveEl.classList.add('invalid');
+        }
+        const cat = catEl.value;
+        if (cat !== '' && (parseFloat(cat) < 0 || parseFloat(cat) > 40)) {
+          errors.push('CAT debe estar entre 0 y 40.'); catEl.classList.add('invalid');
+        }
+        if (errors.length) {
+          errorContent.innerHTML = '<strong>Faltan datos o hay errores:</strong><ul>' +
+            errors.map(e => '<li>' + e + '</li>').join('') + '</ul>';
+          errorBox.classList.add('visible');
+          return null;
+        }
+        errorBox.classList.remove('visible');
+        return {
+          fev1: fev1, mmrc: parseInt(mmrc),
+          cat: cat !== '' ? parseFloat(cat) : null,
+          eos: eos, exMod: Math.floor(exMod), exGrave: Math.floor(exGrave),
+          exTotal: Math.floor(exMod) + Math.floor(exGrave),
+          bronquitis: bronqEl.checked, asma: asmaEl.checked, tabaco: getTabaco()
+        };
+      }
+
+      // ─── A) GesEPOC 2025 ─────────────────────────────────────────
+      function gesepocRisk(d) {
+        const criteria = [];
+        const low = d.fev1 >= 50 && d.mmrc <= 1 && d.exTotal <= 1 && d.exGrave === 0;
+        if (!low) {
+          if (d.fev1 < 50) criteria.push('FEV₁ < 50% (' + d.fev1 + '%)');
+          if (d.mmrc >= 2) criteria.push('mMRC ≥ 2 (' + d.mmrc + ')');
+          if (d.exTotal >= 2) criteria.push('≥2 exacerbaciones totales (' + d.exTotal + ')');
+          if (d.exGrave >= 1) criteria.push('≥1 exacerbación grave (' + d.exGrave + ')');
+        }
+        return { risk: low ? 'bajo' : 'alto', criteria };
+      }
+
+      // ─── B) GOLD 2025 ABE ────────────────────────────────────────
+      function goldABE(d) {
+        const isE = d.exMod >= 2 || d.exGrave >= 1;
+        let highSymptoms, symptomSource;
+        if (d.cat !== null) {
+          highSymptoms = d.cat >= 10 || d.mmrc >= 2;
+          symptomSource = 'CAT ' + d.cat + ' / mMRC ' + d.mmrc;
+        } else {
+          highSymptoms = d.mmrc >= 2;
+          symptomSource = 'mMRC ' + d.mmrc;
+        }
+        let group, reason;
+        if (isE) { group = 'E'; reason = 'Moderadas ≥2 ó Graves ≥1 → exacerbador'; }
+        else if (highSymptoms) { group = 'B'; reason = 'Síntomas altos (' + symptomSource + '), sin criterio E'; }
+        else { group = 'A'; reason = 'Síntomas bajos (' + symptomSource + ')'; }
+        return { group, reason, highSymptoms, symptomSource };
+      }
+
+      // ─── C) FENOTIPO ──────────────────────────────────────────────
+      function phenotype(d) {
+        const isEx = d.exTotal >= 2 || d.exGrave >= 1;
+        const isEos = d.eos > 300;
+        if (isEx && isEos) return { type: 'agudizador_eos', label: 'Agudizador eosinofílico' };
+        if (isEx && !isEos) return { type: 'agudizador_noeos', label: 'Agudizador no eosinofílico' };
+        return { type: 'no_agudizador', label: 'No agudizador (alto riesgo)' };
+      }
+
+      // ─── D) TRATAMIENTO ──────────────────────────────────────────
+      function treatment(d, risk, gold, pheno) {
+        const lines = [];
+        if (d.asma) lines.push({ type: 'asthma', text: 'Asma concomitante: evitar LABA sin ICS. Considerar esquema con ICS (LABA/ICS o triple LABA+LAMA+ICS según síntomas/exacerbaciones).' });
+        if (risk === 'bajo' && gold === 'A') {
+          lines.push({ type: 'rx', text: 'Broncodilatador de larga duración en <strong>monoterapia</strong> (preferible <strong>LAMA</strong>; alternativa LABA).' });
+        } else if (gold === 'B') {
+          lines.push({ type: 'rx', text: 'Doble broncodilatación <strong>LABA + LAMA</strong>.' });
+        } else if (gold === 'E') {
+          lines.push({ type: 'rx', text: '<strong>LABA + LAMA</strong> como inicio.' });
+          if (d.eos >= 300 || d.asma) lines.push({ type: 'rx', text: 'Considerar <strong>triple terapia (LABA + LAMA + ICS)</strong>' + (d.eos >= 300 ? ' dado eosinófilos ≥ 300' : '') + (d.asma ? (d.eos >= 300 ? ' y/o asma concomitante' : ' por asma concomitante') : '') + '.' });
+        }
+        if (risk === 'alto' && pheno) {
+          if (pheno.type === 'no_agudizador') lines.push({ type: 'rx', text: 'GesEPOC alto riesgo no agudizador → <strong>LABA + LAMA</strong>.' });
+          else if (pheno.type === 'agudizador_eos') {
+            if (d.mmrc >= 2 || d.fev1 < 50) lines.push({ type: 'rx', text: 'Agudizador eosinofílico (mMRC ≥ 2 o FEV₁ < 50%) → <strong>triple terapia (LABA + LAMA + ICS)</strong>.' });
+            else lines.push({ type: 'rx', text: 'Agudizador eosinofílico (mMRC < 2 y FEV₁ ≥ 50%) → opción inicial <strong>LABA + ICS</strong> (escalar a triple si precisa).' });
+          } else if (pheno.type === 'agudizador_noeos') {
+            lines.push({ type: 'rx', text: 'Agudizador no eosinofílico → primera línea: <strong>LABA + LAMA</strong>.' });
+            if (d.asma) lines.push({ type: 'rx', text: 'Asma concomitante → añadir <strong>ICS</strong> al esquema pese a eos bajos.' });
+            else lines.push({ type: 'info', text: 'ICS no de primera elección en agudizador no eosinofílico salvo asma concomitante u otra indicación.' });
+          }
+        }
+        return lines;
+      }
+
+      // ─── E) ALERTAS EOS ──────────────────────────────────────────
+      function eosAlerts(eos) {
+        if (eos >= 300) return { level: 'high', cls: 'alert-eos-high', icon: '🔶', text: 'Eos ≥ 300 céls/µL (' + eos + '): <strong>alto beneficio esperado de ICS</strong> para prevenir exacerbaciones.' };
+        if (eos >= 100) return { level: 'mid', cls: 'alert-eos-mid', icon: '🟡', text: 'Eos 100–299 (' + eos + '): beneficio intermedio de ICS; <strong>individualizar</strong> según exacerbaciones y riesgo de neumonía.' };
+        return { level: 'low', cls: 'alert-eos-low', icon: '🟢', text: 'Eos < 100 (' + eos + '): baja evidencia de beneficio de ICS/triple; <strong>evitar escalada</strong> salvo asma concomitante.' };
+      }
+
+      function alertHTML(cls, icon, body) {
+        return '<div class="alert-box ' + cls + '"><div class="alert-icon">' + icon + '</div><div class="alert-body">' + body + '</div></div>';
+      }
+
+      function explainHTML(text) {
+        return '<details class="explain-details"><summary>¿Por qué?</summary><div class="explain-body">' + text + '</div></details>';
+      }
+
+      // ─── ICS OPTIMIZATION (INFAC Vol.33 / GOLD 2025) ─────────────
+      function icsOptimization(d) {
+        var result = { scenario: 0, html: '', reportText: '' };
+        // Scenario 1: Consider WITHDRAWAL
+        if (d.tomaICS) {
+          var withdrawReasons = [];
+          if (d.eos < 100) withdrawReasons.push('Eosinófilos < 100 céls/µL (' + d.eos + ')');
+          if (d.neumonias) withdrawReasons.push('Antecedentes de neumonías de repetición');
+          if (!d.asma && d.exTotal === 0) withdrawReasons.push('Sin asma concomitante y sin exacerbaciones en el último año');
+          if (withdrawReasons.length > 0) {
+            result.scenario = 1;
+            result.html = '<div class="ics-section"><div class="ics-header">⚠️ Optimización de Corticoides Inhalados</div>';
+            result.html += '<div class="alert-referral"><div class="ref-header">🔻 RECOMENDACIÓN INFAC: Valorar RETIRADA de ICS</div>';
+            result.html += '<p style="margin:.3rem 0 .4rem;font-size:.82rem;">Balance beneficio-riesgo desfavorable (riesgo de neumonía). <strong>Optimizar broncodilatación dual (LAMA+LABA)</strong>.</p>';
+            result.html += '<ul class="referral-criteria-list">';
+            withdrawReasons.forEach(function (r) { result.html += '<li><span class="crit-icon">→</span>' + r + '</li>'; });
+            result.html += '</ul></div></div>';
+            result.reportText = 'ICS: Valorar RETIRADA. ' + withdrawReasons.join('; ') + '. Optimizar LAMA+LABA.';
+            return result;
+          }
+        }
+        // Scenario 2: MAINTAIN or START ICS
+        if (d.eos >= 300 || (d.eos >= 100 && d.exMod >= 2)) {
+          result.scenario = 2;
+          var reasons = [];
+          if (d.eos >= 300) reasons.push('Eosinófilos ≥ 300 (' + d.eos + ')');
+          if (d.eos >= 100 && d.exMod >= 2) reasons.push('Eosinófilos ≥ 100 + ≥2 exacerbaciones moderadas/año');
+          result.html = '<div class="ics-section"><div class="ics-header">💊 Optimización de Corticoides Inhalados</div>';
+          result.html += '<div class="alert-primary-care"><strong>✅ MANTENER o INICIAR Corticoides Inhalados.</strong><br>Perfil con alto beneficio esperado (prevención de exacerbaciones).<br>';
+          result.html += '<span style="font-size:.76rem;color:var(--text-muted);">' + reasons.join(' — ') + '</span></div></div>';
+          result.reportText = 'ICS: Mantener o Iniciar. ' + reasons.join('; ') + '.';
+          return result;
+        }
+        // Scenario 3: Grey Zone
+        if (d.eos >= 100 && d.eos < 300 && (d.exMod >= 1 || d.exGrave >= 1)) {
+          result.scenario = 3;
+          result.html = '<div class="ics-section"><div class="ics-header">🔶 Optimización de Corticoides Inhalados</div>';
+          result.html += alertHTML('alert-eos-mid', '🟡', '<strong>Decisión individualizada.</strong> Eosinófilos ' + d.eos + ' (100-300), exacerbador moderado. Considerar ICS si persisten agudizaciones tras optimizar LAMA+LABA.');
+          result.html += '</div>';
+          result.reportText = 'ICS: Zona gris (Eos ' + d.eos + ', exacerbador). Individualizar; considerar ICS si persisten agudizaciones tras LAMA+LABA.';
+          return result;
+        }
+        return result;
+      }
+
+      // ─── SYSTEMIC CORTICOSTEROIDS (INFAC Vol.33) ──────────────────
+      function exacerbationCorticoids(d) {
+        var result = { html: '', reportText: '' };
+        if (d.agudizacion === 'no') return result;
+        result.html = '<div class="exacerbation-section"><div class="exac-header">🔥 Manejo de la Agudización (' + (d.agudizacion === 'leve' ? 'Leve' : d.agudizacion === 'moderada' ? 'Moderada' : 'Grave') + ')</div>';
+        if (d.agudizacion === 'leve') {
+          result.html += alertHTML('alert-info', 'ℹ️', '<strong>Agudización leve:</strong> No están indicados corticoides sistémicos. Optimizar broncodilatación de rescate (SABA ± SAMA).');
+          result.reportText = 'AGUDIZACIÓN LEVE: No indicados corticoides sistémicos. Optimizar broncodilatación de rescate.';
+        } else {
+          result.html += '<div class="exac-prescription"><div class="rx-label">💊 Prescripción INFAC</div>';
+          result.html += '<strong>Prednisona 30-40 mg/día vía oral durante 5 días.</strong></div>';
+          result.html += '<div class="exac-warning"><span>⚠️</span><span><strong>INFAC Vol.33:</strong> No prolongar más de 5 días (riesgo de efectos adversos). No es necesario pauta descendente para este periodo corto.</span></div>';
+          result.reportText = 'AGUDIZACIÓN ' + (d.agudizacion === 'moderada' ? 'MODERADA' : 'GRAVE') + ': Prednisona 30-40 mg/día × 5 días (INFAC). No prolongar ni pauta descendente.';
+        }
+        result.html += '</div>';
+        return result;
+      }
+
+      // ─── REFERRAL CRITERIA ────────────────────────────────────────
+      function referralCriteria(d, ges, gold, pheno) {
+        var result = { urgent: false, pneumo: false, primary: true, urgentReasons: [], pneumoReasons: [], html: '', reportText: '' };
+        // A) URGENT HOSPITAL
+        if (d.agudizacion === 'moderada' || d.agudizacion === 'grave') {
+          if (d.spo2 !== null && d.spo2 < 92) result.urgentReasons.push('SpO₂ ' + d.spo2 + '% (< 92%)');
+          if (d.estadoMental === 'alterado') result.urgentReasons.push('Estado mental alterado (confusión/letargia/agitación — signos de hipercapnia)');
+          if (d.freqResp !== null && d.freqResp > 30) result.urgentReasons.push('FR ' + d.freqResp + ' rpm (> 30)');
+          if (d.musculaturaAccesoria) result.urgentReasons.push('Uso musculatura accesoria / Inestabilidad hemodinámica');
+          if (d.respuestaTto === 'sin_respuesta') result.urgentReasons.push('Falta de respuesta al tratamiento inicial tras 1-2 horas');
+        }
+        if (result.urgentReasons.length > 0) { result.urgent = true; result.primary = false; }
+        // B) PNEUMOLOGY
+        if (d.edad !== null && d.edad < 40) result.pneumoReasons.push('Paciente < 40 años (' + d.edad + ') — duda diagnóstica');
+        if (d.corPulmonale || d.oxigenoDom) {
+          var r = 'Complejidad: ';
+          if (d.corPulmonale) r += 'Cor Pulmonale/HTP';
+          if (d.oxigenoDom) r += (d.corPulmonale ? ' + ' : '') + 'Oxigenoterapia domiciliaria';
+          result.pneumoReasons.push(r);
+        }
+        // Triple therapy failure
+        if (d.tomaICS && d.exTotal >= 2 && ges.risk === 'alto' && pheno && (pheno.type === 'agudizador_eos' || pheno.type === 'agudizador_noeos')) {
+          result.pneumoReasons.push('Fracaso terapéutico: agudizador persistente pese a tratamiento con ICS (triple terapia)');
+        }
+        if (d.deficitAAT) result.pneumoReasons.push('Déficit Alfa-1 Antitripsina / sospecha de bronquiectasias significativas');
+        if (result.pneumoReasons.length > 0) { result.pneumo = true; result.primary = false; }
+        // Build HTML
+        if (result.urgent) {
+          result.html += '<div class="alert-urgent"><div class="urgent-header">🚨 DERIVACIÓN URGENTE A HOSPITAL (Riesgo Vital / Fallo Respiratorio)</div>';
+          result.html += '<ul class="referral-criteria-list">';
+          result.urgentReasons.forEach(function (r) { result.html += '<li><span class="crit-icon">🔴</span>' + r + '</li>'; });
+          result.html += '</ul></div>';
+        }
+        if (result.pneumo) {
+          result.html += '<div class="alert-referral"><div class="ref-header">📋 Valorar derivación a Neumología</div>';
+          result.html += '<p style="margin:.2rem 0 .4rem;font-size:.8rem;">Para valoración de tratamientos avanzados (biológicos, ventilación, etc.).</p>';
+          result.html += '<ul class="referral-criteria-list">';
+          result.pneumoReasons.forEach(function (r) { result.html += '<li><span class="crit-icon">🟠</span>' + r + '</li>'; });
+          result.html += '</ul></div>';
+        }
+        if (result.primary) {
+          result.html += '<div class="alert-primary-care">✅ <strong>Manejo en Atención Primaria.</strong> Paciente controlado sin criterios de derivación urgente ni especializada. Buena respuesta al tratamiento ambulatorio.</div>';
+        }
+        // Report text
+        if (result.urgent) result.reportText += 'DERIVACIÓN URGENTE A HOSPITAL: ' + result.urgentReasons.join('; ') + '.\n';
+        if (result.pneumo) result.reportText += 'DERIVACIÓN A NEUMOLOGÍA: ' + result.pneumoReasons.join('; ') + '.\n';
+        if (result.primary) result.reportText += 'Manejo en Atención Primaria. Sin criterios de derivación.\n';
+        return result;
+      }
+
+      // ─── H) EXPLICACIONES CLÍNICAS ────────────────────────────────
+      function gesepocExplain(risk) {
+        if (risk === 'bajo') return 'GesEPOC 2025 clasifica como <strong>bajo riesgo</strong> al paciente con FEV₁ ≥ 50%, disnea mMRC 0-1 y ≤ 1 exacerbación moderada sin ingresos. Estos pacientes se tratan con broncodilatadores sin necesidad de fenotipado. <span class="ref">(GesEPOC 2025, Arch Bronconeumol; INFAC Vol.33 Nº4, Fig. algoritmo inicial)</span>';
+        return 'GesEPOC 2025 define <strong>alto riesgo</strong> si se cumple al menos uno: FEV₁ &lt; 50%, mMRC ≥ 2, ≥ 2 exacerbaciones moderadas/año o ≥ 1 hospitalización por agudización. Los pacientes de alto riesgo requieren <strong>fenotipado clínico-biológico</strong> para guiar el tratamiento. <span class="ref">(GesEPOC 2025, Arch Bronconeumol; INFAC Vol.33 Nº4, Tabla 3)</span>';
+      }
+
+      function goldExplain(group) {
+        if (group === 'A') return 'GOLD 2025 clasifica como <strong>Grupo A</strong> a pacientes con pocos síntomas (mMRC 0-1, CAT &lt; 10) y bajo riesgo de exacerbaciones (0-1 moderadas, sin hospitalizaciones). Se recomienda iniciar con un <strong>broncodilatador</strong> (LABA o LAMA). <span class="ref">(GOLD 2025 Report, Chapter 4, Fig. 4.2)</span>';
+        if (group === 'B') return 'GOLD 2025 clasifica como <strong>Grupo B</strong> a pacientes con síntomas significativos (mMRC ≥ 2 o CAT ≥ 10) pero sin historia de exacerbaciones frecuentes. La doble broncodilatación <strong>LABA + LAMA</strong> es el tratamiento inicial recomendado por mayor eficacia sobre síntomas y capacidad de ejercicio. <span class="ref">(GOLD 2025 Report, Chapter 4, Fig. 4.2; INFAC Vol.33 Nº4)</span>';
+        return 'GOLD 2025 clasifica como <strong>Grupo E</strong> ("Exacerbador") a pacientes con ≥ 2 exacerbaciones moderadas/año o ≥ 1 hospitalización, independientemente de los síntomas. El tratamiento inicial es <strong>LABA + LAMA</strong>; se valora añadir ICS si eosinófilos ≥ 300. El grupo E unifica los antiguos C y D de GOLD 2023. <span class="ref">(GOLD 2025 Report, Chapter 4, Fig. 4.2 y 4.3)</span>';
+      }
+
+      function phenoExplain(pheno) {
+        if (pheno.type === 'agudizador_eos') return 'El fenotipo <strong>agudizador eosinofílico</strong> (GesEPOC 2025) se define por ≥ 2 exacerbaciones/año (o ≥ 1 hospitalización) + eosinófilos en sangre &gt; 300 céls/µL. Estos pacientes tienen mejor respuesta a los <strong>corticoides inhalados (ICS)</strong> y la triple terapia reduce significativamente las exacerbaciones (estudios IMPACT, ETHOS). <span class="ref">(GesEPOC 2025; INFAC Vol.33 Nº4, Fig. tratamiento alto riesgo)</span>';
+        if (pheno.type === 'agudizador_noeos') return 'El fenotipo <strong>agudizador no eosinofílico</strong> (GesEPOC 2025) se define por ≥ 2 exacerbaciones/año (o ≥ 1 hospitalización) con eosinófilos ≤ 300. En estos pacientes el ICS tiene <strong>menor beneficio</strong> y mayor riesgo de neumonía, por lo que la primera línea es <strong>LABA + LAMA</strong>. Solo se añade ICS si hay asma concomitante. <span class="ref">(GesEPOC 2025; GOLD 2025 Chapter 4; INFAC Vol.33 Nº4)</span>';
+        return 'Paciente de <strong>alto riesgo no agudizador</strong> (GesEPOC 2025): cumple criterios de alto riesgo (p.ej. FEV₁ bajo o disnea significativa) pero sin exacerbaciones frecuentes. El tratamiento inicial es <strong>LABA + LAMA</strong>, centrado en mejorar síntomas y función pulmonar. <span class="ref">(GesEPOC 2025, Arch Bronconeumol)</span>';
+      }
+
+      function eosExplain(eos) {
+        if (eos >= 300) return 'Un recuento de eosinófilos <strong>≥ 300 céls/µL</strong> es el umbral con mayor evidencia de beneficio de ICS según GOLD 2025. Estudios como IMPACT y ETHOS demostraron reducción significativa de exacerbaciones con triple terapia en este grupo. GesEPOC 2025 e INFAC lo utilizan como punto de corte para definir el fenotipo eosinofílico. <span class="ref">(GOLD 2025, Chapter 4; GesEPOC 2025; INFAC Vol.33 Nº4)</span>';
+        if (eos >= 100) return 'Con eosinófilos <strong>100-299 céls/µL</strong>, el beneficio de ICS es <strong>intermedio y variable</strong>. GOLD 2025 recomienda considerar ICS solo si persisten exacerbaciones con LABA+LAMA, sopesando el riesgo de neumonía. La decisión debe individualizarse. <span class="ref">(GOLD 2025, Chapter 4, Fig. 4.3; INFAC Vol.33 Nº4)</span>';
+        return 'Con eosinófilos <strong>&lt; 100 céls/µL</strong>, la evidencia no apoya beneficio clínico del ICS y aumenta el riesgo de neumonía sin reducir exacerbaciones. GOLD 2025 y GesEPOC desaconsejan ICS en este rango, salvo asma concomitante documentada. <span class="ref">(GOLD 2025, Chapter 4; GesEPOC 2025; INFAC Vol.33 Nº4)</span>';
+      }
+
+      function rxExplain(d, risk, gold, pheno) {
+        var parts = [];
+        if (d.asma) parts.push('La <strong>asma concomitante</strong> (ACO) obliga a incluir ICS en el esquema terapéutico. Tanto GOLD 2025 como GesEPOC 2025 contraindican LABA en monoterapia en estos pacientes por riesgo de exacerbación asmática grave. <span class="ref">(GOLD 2025, Chapter 4; GesEPOC 2025; GINA 2024)</span>');
+        if (risk === 'bajo' && gold === 'A') parts.push('En pacientes de <strong>bajo riesgo (GesEPOC) y Grupo A (GOLD)</strong>, el tratamiento inicial es monoterapia broncodilatadora. Se prefiere <strong>LAMA</strong> por mayor efecto sobre exacerbaciones vs. LABA (estudio POET-COPD). <span class="ref">(GOLD 2025 Chapter 4; GesEPOC 2025; INFAC Vol.33 Nº4)</span>');
+        if (gold === 'B') parts.push('En <strong>Grupo B (GOLD 2025)</strong>, la doble broncodilatación LABA+LAMA mejora la disnea, la calidad de vida y la función pulmonar de forma superior a monoterapia (estudios SPARK, FLAME). <span class="ref">(GOLD 2025, Chapter 4; INFAC Vol.33 Nº4)</span>');
+        if (gold === 'E') {
+          parts.push('En <strong>Grupo E (GOLD 2025)</strong>, el inicio con LABA+LAMA es la primera línea. Si eosinófilos ≥ 300 o asma concomitante, se valora inicio o escalada a triple terapia (LABA+LAMA+ICS), con evidencia en IMPACT/ETHOS de reducción de exacerbaciones y mortalidad. <span class="ref">(GOLD 2025, Chapter 4, Fig. 4.3)</span>');
+        }
+        if (risk === 'alto' && pheno && pheno.type === 'agudizador_eos') {
+          parts.push('GesEPOC 2025 recomienda en el <strong>agudizador eosinofílico</strong> con mMRC ≥ 2 o FEV₁ &lt; 50% inicio con <strong>triple terapia directa</strong>. Si mMRC &lt; 2 y FEV₁ ≥ 50%, puede iniciarse con LABA+ICS y escalar si precisa. <span class="ref">(GesEPOC 2025, algoritmo alto riesgo; INFAC Vol.33 Nº4)</span>');
+        }
+        if (risk === 'alto' && pheno && pheno.type === 'agudizador_noeos') {
+          parts.push('En el <strong>agudizador no eosinofílico</strong>, GesEPOC 2025 prioriza LABA+LAMA sin ICS. El ICS no aporta beneficio adicional con eos bajos y aumenta riesgo de neumonía. Si persisten exacerbaciones, valorar roflumilast o azitromicina antes que ICS. <span class="ref">(GesEPOC 2025; INFAC Vol.33 Nº4; GOLD 2025 Cap.4)</span>');
+        }
+        return parts.join('<br style="margin:.4rem 0">');
+      }
+
+      // ─── F) SEGUIMIENTO ──────────────────────────────────────────
+      function followUp(d) {
+        const s = [];
+        if (d.bronquitis && d.fev1 < 50) s.push(alertHTML('alert-info', '💊', '<strong>Valorar roflumilast:</strong> bronquitis crónica + FEV₁ < 50% + agudizaciones persistentes.'));
+        if (d.exTotal >= 3) {
+          let t = '<strong>Valorar azitromicina a largo plazo</strong> (≥ 3 exacerbaciones/año).';
+          if (d.tabaco === 'activo') t += ' ⚠️ Fumador activo: menor evidencia.';
+          t += ' Monitorización: ECG/QT, audición, función hepática, descartar micobacterias. Reevaluación anual.';
+          s.push(alertHTML('alert-info', '💊', t));
+        }
+        return s;
+      }
+
+      // ─── G) RECORDATORIOS ────────────────────────────────────────
+      function reminders(d) {
+        const l = [{ icon: '🧬', text: 'Determinar <strong>Alfa-1 antitripsina</strong> al menos una vez.' }];
+        if (d.tabaco === 'activo') l.push({ icon: '🚭', text: '<strong>Cesación tabáquica prioritaria</strong>.' });
+        l.push({ icon: '💨', text: 'Revisar <strong>técnica inhalatoria y adherencia</strong> antes de escalar.' });
+        return l;
+      }
+
+      // ═══════════════════════════════════════════════════════════════
+      // GENERAR INFORME PARA HCE (texto plano)
+      // ═══════════════════════════════════════════════════════════════
+      function generateReport(d, ges, gold, pheno, rx, eosA, exacCortico, icsOpt, ref) {
+        const today = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        let r = '';
+        r += '=== CLASIFICACI\u00d3N EPOC (EPOC-Decide ' + today + ') ===\n';
+        r += 'Datos: FEV1 ' + d.fev1 + '% | mMRC ' + d.mmrc;
+        if (d.cat !== null) r += ' | CAT ' + d.cat;
+        r += ' | Eos ' + d.eos + ' c\u00e9ls/\u00b5L';
+        r += ' | Exac. mod ' + d.exMod + ', graves ' + d.exGrave;
+        if (d.bronquitis) r += ' | Bronquitis cr\u00f3nica';
+        if (d.asma) r += ' | Asma concomitante';
+        if (d.tabaco) r += ' | Tabaco: ' + (d.tabaco === 'activo' ? 'fumador activo' : d.tabaco === 'ex' ? 'exfumador' : 'nunca');
+        r += '\n\n';
+        r += 'RIESGO GesEPOC 2025: ' + (ges.risk === 'bajo' ? 'BAJO' : 'ALTO');
+        if (ges.criteria.length) r += ' (' + ges.criteria.join('; ') + ')';
+        r += '\n';
+        r += 'GRUPO GOLD 2025: ' + gold.group + ' \u2014 ' + gold.reason + '\n';
+        if (pheno) r += 'FENOTIPO: ' + pheno.label + '\n';
+        r += '\n';
+        if (d.eos >= 300) r += 'EOSIN\u00d3FILOS: \u2265300 \u2192 alto beneficio esperado de ICS.\n';
+        else if (d.eos >= 100) r += 'EOSIN\u00d3FILOS: 100-299 \u2192 beneficio intermedio de ICS, individualizar.\n';
+        else r += 'EOSIN\u00d3FILOS: <100 \u2192 baja evidencia beneficio ICS.\n';
+        r += '\n';
+        r += 'PLAN TERAP\u00c9UTICO:\n';
+        rx.forEach(function (item) {
+          var clean = item.text.replace(/<[^>]+>/g, '');
+          if (item.type === 'asthma') r += '\u26a0 ' + clean + '\n';
+          else r += '- ' + clean + '\n';
+        });
+        r += '\n';
+        if (exacCortico && exacCortico.reportText) r += exacCortico.reportText + '\n';
+        if (icsOpt && icsOpt.reportText) r += 'OPTIMIZACI\u00d3N ICS: ' + icsOpt.reportText + '\n';
+        r += 'SEGUIMIENTO:\n';
+        if (d.bronquitis && d.fev1 < 50) r += '- Valorar roflumilast si persisten agudizaciones.\n';
+        if (d.exTotal >= 3) r += '- Valorar azitromicina profil\u00e1ctica (monitorizar ECG/QT, audici\u00f3n, hep\u00e1tica).\n';
+        r += '- Revisar t\u00e9cnica inhalatoria y adherencia.\n';
+        r += '- Determinar Alfa-1 antitripsina si no realizado.\n';
+        if (d.tabaco === 'activo') r += '- CESACI\u00d3N TAB\u00c1QUICA PRIORITARIA.\n';
+        r += '\n';
+        if (ref && ref.reportText) r += 'DERIVACI\u00d3N:\n' + ref.reportText + '\n';
+        r += '(Generado con EPOC-Decide \u00b7 GesEPOC 2025 + GOLD 2025 + INFAC Vol.33 \u00b7 Verificar con gu\u00edas completas)';
+        return r;
+      }
+
+      // ═══════════════════════════════════════════════════════════════
+      // CLINICAL COHERENCE VALIDATION
+      // ═══════════════════════════════════════════════════════════════
+      function clinicalCoherence(d) {
+        const warnings = [];
+
+        // FEV1 muy bajo con disnea mínima
+        if (d.fev1 < 35 && d.mmrc <= 1) {
+          warnings.push({
+            type: 'unlikely',
+            text: 'FEV₁ muy bajo (<35%) con disnea mínima (mMRC ≤1) es poco habitual. Verificar datos espirométricos.'
+          });
+        }
+
+        // Asma con eosinófilos muy bajos
+        if (d.asma && d.eos < 100) {
+          warnings.push({
+            type: 'info',
+            text: 'El ACO (asma-EPOC overlap) suele cursar con eosinofilia (≥100-300). Confirmar diagnóstico de asma.'
+          });
+        }
+
+        // FEV1 muy bajo sin exacerbaciones
+        if (d.fev1 < 30 && d.exTotal === 0) {
+          warnings.push({
+            type: 'info',
+            text: 'FEV₁ muy bajo sin exacerbaciones recientes sugiere fenotipo enfisema o buen control terapéutico.'
+          });
+        }
+
+        // Alto número de exacerbaciones con FEV1 preservado
+        if (d.exGrave >= 2 && d.fev1 > 60) {
+          warnings.push({
+            type: 'info',
+            text: 'Múltiples exacerbaciones graves con FEV₁ preservado: considerar comorbilidades (bronquiectasias, ICC, TEP).'
+          });
+        }
+
+        // Eosinófilos altísimos
+        if (d.eos > 1000) {
+          warnings.push({
+            type: 'warning',
+            text: 'Eosinofilia muy elevada (>1000): descartar asma no controlada, síndrome hipereosinofílico, parásitos.'
+          });
+        }
+
+        return warnings;
+      }
+
+      // ═══════════════════════════════════════════════════════════════
+      // TEACHING MODE
+      // ═══════════════════════════════════════════════════════════════
+      let teachingModeEnabled = false;
+
+      function toggleTeachingMode() {
+        teachingModeEnabled = document.getElementById('teachingMode').checked;
+        const details = document.querySelectorAll('.explain-details');
+        details.forEach(d => {
+          if (teachingModeEnabled) {
+            d.setAttribute('open', '');
+          } else {
+            d.removeAttribute('open');
+          }
+        });
+      }
+
+      // ═══════════════════════════════════════════════════════════════
+      // PDF EXPORT
+      // ═══════════════════════════════════════════════════════════════
+      function generatePDF(data, ges, gold, pheno, rx, eosA) {
+        if (typeof window.jspdf === 'undefined') {
+          alert('Error: Librería jsPDF no cargada. Verifica tu conexión a internet.');
+          return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+
+        // Header con logo text
+        doc.setFontSize(20);
+        doc.setTextColor(6, 182, 212);
+        doc.text('EPOC-Decide', 105, 20, { align: 'center' });
+
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text('Herramienta de Decisión Clínica en EPOC Estable', 105, 27, { align: 'center' });
+
+        // Fecha
+        const today = new Date().toLocaleDateString('es-ES');
+        doc.text(today, 105, 33, { align: 'center' });
+
+        // Tabla de datos del paciente
+        doc.autoTable({
+          startY: 40,
+          head: [['Parámetro', 'Valor']],
+          body: [
+            ['FEV₁ post-BD', data.fev1 + '%'],
+            ['mMRC', data.mmrc + ''],
+            ['CAT', data.cat !== null ? data.cat : 'No disponible'],
+            ['Eosinófilos', data.eos + ' céls/µL'],
+            ['Exacerbaciones moderadas', data.exMod + ''],
+            ['Exacerbaciones graves', data.exGrave + ''],
+            ['Bronquitis crónica', data.bronquitis ? 'Sí' : 'No'],
+            ['Asma concomitante', data.asma ? 'Sí' : 'No']
+          ],
+          theme: 'grid',
+          headStyles: { fillColor: [6, 182, 212] }
+        });
+
+        // Clasificación
+        let finalY = doc.lastAutoTable.finalY + 10;
+        doc.setFontSize(14);
+        doc.setTextColor(0);
+        doc.text('Clasificación', 14, finalY);
+
+        finalY += 7;
+        doc.setFontSize(10);
+        doc.text('• GesEPOC 2025: Riesgo ' + (ges.risk === 'bajo' ? 'BAJO' : 'ALTO'), 14, finalY);
+        finalY += 6;
+        doc.text('• GOLD 2025: Grupo ' + gold.group, 14, finalY);
+        if (pheno) {
+          finalY += 6;
+          doc.text('• Fenotipo: ' + pheno.label, 14, finalY);
+        }
+
+        // Tratamiento
+        finalY += 10;
+        doc.setFontSize(14);
+        doc.text('Plan Terapéutico', 14, finalY);
+
+        finalY += 7;
+        doc.setFontSize(10);
+        rx.forEach(item => {
+          const clean = item.text.replace(/<[^>]+>/g, '');
+          const lines = doc.splitTextToSize(clean, 180);
+          doc.text('• ' + lines[0], 14, finalY);
+          for (let i = 1; i < lines.length; i++) {
+            finalY += 5;
+            doc.text('  ' + lines[i], 14, finalY);
+          }
+          finalY += 6;
+        });
+
+        // Footer
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text('Generado con EPOC-Decide · GesEPOC 2025 + GOLD 2025', 105, 285, { align: 'center' });
+        doc.text('No sustituye el juicio clínico. Verificar con guías completas.', 105, 290, { align: 'center' });
+
+        // Descargar
+        doc.save('EPOC-Decide_' + today.replace(/\//g, '-') + '.pdf');
+      }
+
+      // ═══════════════════════════════════════════════════════════════
+      // RENDER
+      // ═══════════════════════════════════════════════════════════════
+      function renderResults(d) {
+        const ges = gesepocRisk(d);
+        const gold = goldABE(d);
+        const pheno = ges.risk === 'alto' ? phenotype(d) : null;
+
+        // ── VALIDACIÓN DE COHERENCIA CLÍNICA ──
+        const coherence = clinicalCoherence(d);
+        let html = '';
+        if (coherence.length > 0) {
+          coherence.forEach(w => {
+            const icon = w.type === 'unlikely' ? '🚨' : (w.type === 'warning' ? '⚠️' : 'ℹ️');
+            html += '<div class="coherence-alert ' + w.type + '">';
+            html += '<span class="coh-icon">' + icon + '</span>';
+            html += '<div>' + w.text + '</div>';
+            html += '</div>';
+          });
+        }
+
+        // ── CLASIFICACIÓN ──
+        html += '<div class="result-block"><h3>📌 Riesgo GesEPOC 2025</h3>';
+        if (ges.risk === 'bajo') html += '<span class="chip chip-low">✔ Riesgo Bajo</span>';
+        else {
+          html += '<span class="chip chip-high">▲ Riesgo Alto</span>';
+          html += '<ul class="criteria-list">';
+          ges.criteria.forEach(c => { html += '<li>' + c + '</li>'; });
+          html += '</ul>';
+        }
+        html += explainHTML(gesepocExplain(ges.risk));
+        html += '</div>';
+
+        html += '<div class="result-block"><h3>🌍 Grupo GOLD 2025</h3>';
+        const gCls = gold.group === 'A' ? 'chip-low' : (gold.group === 'B' ? 'chip-amber' : 'chip-high');
+        html += '<span class="chip ' + gCls + '">Grupo ' + gold.group + '</span> ';
+        html += '<span style="font-size:.78rem;color:var(--text-muted);margin-left:.4rem;">' + gold.reason + '</span>';
+        html += explainHTML(goldExplain(gold.group));
+        html += '</div>';
+
+        if (pheno) {
+          html += '<div class="result-block"><h3>🔬 Fenotipo GesEPOC</h3>';
+          const pCls = pheno.type === 'no_agudizador' ? 'chip-blue' : (pheno.type === 'agudizador_eos' ? 'chip-orange' : 'chip-amber');
+          html += '<span class="chip ' + pCls + '">' + pheno.label + '</span>';
+          html += explainHTML(phenoExplain(pheno));
+          html += '</div>';
+        }
+
+        // ── MODO DOCENCIA: CRITERIOS CUMPLIDOS ──
+        if (teachingModeEnabled) {
+          html += '<div class="criteria-highlight">';
+          html += '<p><strong>✅ Criterios cumplidos:</strong></p>';
+          if (d.fev1 < 50) html += '<span class="crit-met">FEV₁ < 50%</span> ';
+          if (d.mmrc >= 2) html += '<span class="crit-met">mMRC ≥ 2</span> ';
+          if (d.cat !== null && d.cat >= 10) html += '<span class="crit-met">CAT ≥ 10</span> ';
+          if (d.exTotal >= 2) html += '<span class="crit-met">≥2 exacerbaciones/año</span> ';
+          if (d.exGrave >= 1) html += '<span class="crit-met">≥1 ingreso</span> ';
+          if (d.eos >= 300) html += '<span class="crit-met">Eosinófilos ≥300</span> ';
+          html += '</div>';
+
+          // "¿Qué pasaría si...?"
+          if (d.eos < 300 && d.eos >= 100) {
+            html += '<div class="what-if">💡 <strong>Enseñanza:</strong> Si eosinófilos fueran ≥300 → recomendaríamos ICS en triple terapia directa (mayor evidencia de beneficio).</div>';
+          }
+          if (!d.asma && d.eos >= 300) {
+            html += '< div class="what-if">💡 <strong>Enseñanza:</strong> Con eosinofilia alta sin asma, el ICS se justifica por reducción de exacerbaciones (FLAME, IMPACT).</div>';
+          }
+        }
+
+        const eosA = eosAlerts(d.eos);
+        html += '<div class="result-block"><h3>🩸 Eosinófilos</h3>' + alertHTML(eosA.cls, eosA.icon, eosA.text) + explainHTML(eosExplain(d.eos)) + '</div>';
+
+        clasifBody.innerHTML = html;
+        cardClasif.classList.add('visible');
+
+        // ── RECOMENDACIONES ──
+        let rhtml = '';
+        const rx = treatment(d, ges.risk, gold.group, pheno);
+        rhtml += '<div class="result-block"><h3>💊 Tratamiento Inicial Sugerido</h3>';
+        rx.forEach(item => {
+          if (item.type === 'asthma') rhtml += alertHTML('alert-asthma', '⚠️', item.text);
+          else if (item.type === 'info') rhtml += alertHTML('alert-info', 'ℹ️', item.text);
+          else rhtml += '<div class="rx-hero"><div class="rx-label">💊 Prescripción</div>' + item.text + '</div>';
+        });
+        var rxExp = rxExplain(d, ges.risk, gold.group, pheno);
+        if (rxExp) rhtml += explainHTML(rxExp);
+        rhtml += '</div>';
+
+        rhtml += '<div class="result-block"><h3>🩸 Alerta Eosinófilos</h3>' + alertHTML(eosA.cls, eosA.icon, eosA.text) + '</div>';
+
+        rhtml += '<div class="result-block followup-toggle">';
+        rhtml += '<label class="check-item" style="border-color:rgba(34,197,94,.3);"><input type="checkbox" id="followupCheck"> Persiste con exacerbaciones pese a tratamiento inhalado optimizado</label>';
+        rhtml += '<div id="followup-content" class="followup-content">';
+        const fup = followUp(d);
+        if (fup.length) fup.forEach(s => { rhtml += s; });
+        else rhtml += alertHTML('alert-info', 'ℹ️', 'Sin sugerencias adicionales de escalado para este perfil.');
+        rhtml += '</div></div>';
+
+        const rems = reminders(d);
+        rhtml += '<div class="result-block"><h3>📝 Recordatorios</h3><div class="reminders-box"><ul>';
+        rems.forEach(r => { rhtml += '<li><span class="rem-icon">' + r.icon + '</span><span>' + r.text + '</span></li>'; });
+        rhtml += '</ul></div></div>';
+
+        // ── CORTICOIDES SISTÉMICOS (AGUDIZACIÓN) ──
+        const exacCortico = exacerbationCorticoids(d);
+        if (exacCortico.html) rhtml += exacCortico.html;
+
+        // ── OPTIMIZACIÓN ICS ──
+        const icsOpt = icsOptimization(d);
+        if (icsOpt.html) rhtml += icsOpt.html;
+
+        recoBody.innerHTML = rhtml;
+        cardReco.classList.add('visible');
+
+        $('followupCheck').addEventListener('change', function () {
+          $('followup-content').classList.toggle('visible', this.checked);
+        });
+
+        // ── DERIVACIÓN ──
+        const ref = referralCriteria(d, ges, gold, pheno);
+        derivationBody.innerHTML = ref.html;
+        cardDerivation.classList.add('visible');
+
+        // ── INFORME HCE ──
+        const reportText = generateReport(d, ges, gold, pheno, rx, eosA, exacCortico, icsOpt, ref);
+        reportArea.value = reportText;
+        cardReport.classList.add('visible');
+
+        cardClasif.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // ── LIMPIAR ──
+      function clearAll() {
+        [fev1El, catEl, eosEl, exModEl, exGraveEl, spo2El, freqRespEl, edadEl].forEach(el => el.value = '');
+        mmrcEl.value = ''; agudizacionEl.value = 'no'; estadoMentalEl.value = 'normal'; respTtoEl.value = 'no_valorado';
+        bronqEl.checked = false; asmaEl.checked = false;
+        tomaICSEl.checked = false; neumoniasEl.checked = false;
+        muscAccEl.checked = false; corPulmEl.checked = false; oxiDomEl.checked = false; defAATEl.checked = false;
+        vitalSignsGroup.classList.remove('show');
+        document.querySelectorAll('input[name="tabaco"]').forEach(r => r.checked = false);
+        document.querySelectorAll('.invalid').forEach(el => el.classList.remove('invalid'));
+        errorBox.classList.remove('visible'); errorContent.innerHTML = '';
+        cardClasif.classList.remove('visible'); cardReco.classList.remove('visible');
+        cardReport.classList.remove('visible'); cardDerivation.classList.remove('visible');
+        clasifBody.innerHTML = ''; recoBody.innerHTML = ''; derivationBody.innerHTML = ''; reportArea.value = '';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      // ── COPIAR ──
+      btnCopy.addEventListener('click', function () {
+        reportArea.select();
+        reportArea.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(reportArea.value).then(function () {
+          copyFeedback.classList.add('show');
+          setTimeout(function () { copyFeedback.classList.remove('show'); }, 2000);
+        }).catch(function () {
+          // Fallback
+          document.execCommand('copy');
+          copyFeedback.classList.add('show');
+          setTimeout(function () { copyFeedback.classList.remove('show'); }, 2000);
+        });
+      });
+
+      // ── EVENTOS ──
+      // Store results for PDF export
+      let lastData, lastGes, lastGold, lastPheno, lastRx, lastEosA;
+
+      function captureAndRender(d) {
+        const ges = gesepocRisk(d);
+        const gold = goldABE(d);
+        const pheno = ges.risk === 'alto' ? phenotype(d) : null;
+        const rx = treatment(d, ges.risk, gold.group, pheno);
+        const eosA = eosAlerts(d.eos);
+
+        lastData = d; lastGes = ges; lastGold = gold;
+        lastPheno = pheno; lastRx = rx; lastEosA = eosA;
+
+        renderResults(d);
+      }
+
+      btnCalc.addEventListener('click', function () {
+        const data = validate();
+        if (data) captureAndRender(data);
+      });
+      btnClear.addEventListener('click', clearAll);
+      document.querySelectorAll('#card-datos input, #card-datos select').forEach(el => {
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); btnCalc.click(); }
+        });
+      });
+
+      // ── TEACHING MODE TOGGLE ──
+      teachingModeToggle.addEventListener('change', toggleTeachingMode);
+
+      // ── PDF EXPORT ──
+      btnExportPDF.addEventListener('click', function () {
+        if (lastData) {
+          generatePDF(lastData, lastGes, lastGold, lastPheno, lastRx, lastEosA);
+        } else {
+          alert('Primero debes calcular la clasificación antes de exportar a PDF.');
+        }
+      });
+
+      // ═══════════════════════════════════════════════════════════════
+      // MODE TOGGLE (Estable / Agudización)
+      // ═══════════════════════════════════════════════════════════════
+      var btnModeEstable = $('btnModeEstable');
+      var btnModeAgudizacion = $('btnModeAgudizacion');
+      var modeEstable = $('mode-estable');
+      var modeAgudizacion = $('mode-agudizacion');
+
+      btnModeEstable.addEventListener('click', function () {
+        btnModeEstable.className = 'mode-btn active-estable';
+        btnModeAgudizacion.className = 'mode-btn';
+        modeEstable.classList.add('active');
+        modeAgudizacion.classList.remove('active');
+      });
+
+      btnModeAgudizacion.addEventListener('click', function () {
+        btnModeAgudizacion.className = 'mode-btn active-agudizacion';
+        btnModeEstable.className = 'mode-btn';
+        modeAgudizacion.classList.add('active');
+        modeEstable.classList.remove('active');
+      });
+
+      // ═══════════════════════════════════════════════════════════════
+      // EXACERBATION MODULE
+      // ═══════════════════════════════════════════════════════════════
+      var exDisneaSlider = $('exDiesnea');
+      var exDisneaVal = $('exDisneaVal');
+      var exFR = $('exFR');
+      var exFC = $('exFC');
+      var exSatO2 = $('exSatO2');
+      var exTemp = $('exTemp');
+      var symDyspnea = $('symptom_dyspnea');
+      var symSputumVol = $('symptom_sputum_vol');
+      var symPurulence = $('symptom_purulence');
+      var riskPseudomonas = $('risk_pseudomonas');
+      var allergyBeta = $('allergy_beta');
+      var severeCopd = $('severe_copd');
+      var redMental = $('red_flag_mental');
+      var redHemo = $('red_flag_hemo');
+      var exErrorBox = $('ex-error-box');
+      var exErrorContent = $('ex-error-content');
+      var cardExResult = $('card-exac-result');
+      var exacResultBody = $('exac-result-body');
+      var cardExReport = $('card-exac-report');
+      var exReportArea = $('exReportArea');
+
+      // Slider live update
+      exDisneaSlider.addEventListener('input', function () {
+        exDisneaVal.textContent = this.value;
+      });
+
+      // ── VALIDATE EXACERBATION FORM ──
+      function validateExac() {
+        var errors = [];
+        var fr = parseFloat(exFR.value);
+        var fc = parseFloat(exFC.value);
+        var sato2 = parseFloat(exSatO2.value);
+        var temp = parseFloat(exTemp.value);
+
+        if (exFR.value === '' || isNaN(fr) || fr < 4 || fr > 60) {
+          errors.push('Frecuencia Respiratoria (4-60 rpm)');
+          exFR.classList.add('invalid');
+        } else { exFR.classList.remove('invalid'); }
+
+        if (exFC.value === '' || isNaN(fc) || fc < 30 || fc > 250) {
+          errors.push('Frecuencia Cardíaca (30-250 lpm)');
+          exFC.classList.add('invalid');
+        } else { exFC.classList.remove('invalid'); }
+
+        if (exSatO2.value === '' || isNaN(sato2) || sato2 < 50 || sato2 > 100) {
+          errors.push('SatO₂ (50-100%)');
+          exSatO2.classList.add('invalid');
+        } else { exSatO2.classList.remove('invalid'); }
+
+        if (exTemp.value === '' || isNaN(temp) || temp < 34 || temp > 42) {
+          errors.push('Temperatura (34-42 ºC)');
+          exTemp.classList.add('invalid');
+        } else { exTemp.classList.remove('invalid'); }
+
+        if (errors.length) {
+          exErrorContent.innerHTML = '<strong>Campos obligatorios con valores inválidos:</strong><ul>' +
+            errors.map(function (e) { return '<li>' + e + '</li>'; }).join('') + '</ul>';
+          exErrorBox.classList.add('visible');
+          return null;
+        }
+        exErrorBox.classList.remove('visible');
+
+        return {
+          disnea: parseInt(exDisneaSlider.value),
+          fr: fr,
+          fc: fc,
+          sato2: sato2,
+          temp: temp,
+          symptomDyspnea: symDyspnea.checked,
+          symptomSputumVol: symSputumVol.checked,
+          symptomPurulence: symPurulence.checked,
+          riskPseudomonas: riskPseudomonas.checked,
+          allergyBeta: allergyBeta.checked,
+          severeCopd: severeCopd.checked,
+          redFlagMental: redMental.checked,
+          redFlagHemo: redHemo.checked
+        };
+      }
+
+      // ── PASO 1: SEVERITY CLASSIFICATION ──
+      function classifySeverity(d) {
+        // GRAVE: any red flag
+        if (d.redFlagMental || d.redFlagHemo || d.sato2 < 90) {
+          var reasons = [];
+          if (d.redFlagMental) reasons.push('Confusión / letargia / agitación');
+          if (d.redFlagHemo) reasons.push('Inestabilidad hemodinámica');
+          if (d.sato2 < 90) reasons.push('SatO₂ ' + d.sato2 + '% (< 90%)');
+          return { level: 'grave', label: 'GRAVE — Emergencia', reasons: reasons };
+        }
+
+        // MODERADA: ≥ 3 de los 4 criterios
+        var modCriteria = [];
+        if (d.disnea >= 5) modCriteria.push('Disnea EVA ≥ 5 (' + d.disnea + ')');
+        if (d.fr >= 24) modCriteria.push('FR ≥ 24 rpm (' + d.fr + ')');
+        if (d.fc >= 95) modCriteria.push('FC ≥ 95 lpm (' + d.fc + ')');
+        if (d.sato2 < 92) modCriteria.push('SatO₂ < 92% (' + d.sato2 + '%)');
+
+        if (modCriteria.length >= 3) {
+          return { level: 'moderada', label: 'MODERADA', reasons: modCriteria };
+        }
+
+        // LEVE
+        return { level: 'leve', label: 'LEVE', reasons: modCriteria.length > 0 ? modCriteria : ['No cumple criterios de moderada ni grave'] };
+      }
+
+      // ── PASO 2: TREATMENT ALGORITHM ──
+      function exacTreatment(d, severity) {
+        var html = '';
+        var report = '';
+
+        // A) Broncodilatadores (siempre para Leve/Moderada)
+        if (severity.level !== 'grave') {
+          html += '<div class="rx-card rx-bronco">';
+          html += '<div class="rx-title">💨 Broncodilatadores de rescate</div>';
+          html += '<div class="rx-dose">Aumentar dosis y frecuencia de <span class="rx-drug">SABA (Salbutamol)</span>: <strong>2 pulsaciones cada hora durante 2-3h</strong>. Después, mantener cada 4h.</div>';
+          html += '<div class="rx-note">Usar siempre cámara espaciadora. Si no mejora, valorar nebulización (Salbutamol 2.5 mg + Ipratropio 0.5 mg).</div>';
+          html += '</div>';
+          report += 'BRONCODILATADORES: Salbutamol 2 pulsaciones/hora × 2-3h, luego cada 4h. Cámara espaciadora.\n';
+        }
+
+        // B) Corticoides sistémicos (INFAC)
+        html += '<div class="rx-card rx-cortico">';
+        if (severity.level === 'moderada' || severity.level === 'grave') {
+          html += '<div class="rx-title">💊 Corticoides Sistémicos (INFAC Vol.33)</div>';
+          html += '<div class="rx-dose"><span class="rx-drug">Prednisona 30-40 mg/día</span> vía oral durante <strong>5 días</strong>.</div>';
+          html += '<div class="rx-note">⚠️ No prolongar más de 5 días. No es necesaria pauta descendente para este periodo corto.</div>';
+          report += 'CORTICOIDES: Prednisona 30-40 mg/día VO × 5 días (INFAC). Sin pauta descendente.\n';
+        } else {
+          html += '<div class="rx-title">💊 Corticoides Sistémicos</div>';
+          html += '<div class="rx-dose" style="color:var(--green);">NO se recomiendan corticoides sistémicos rutinariamente en agudización leve.</div>';
+          report += 'CORTICOIDES: No indicados en agudización leve.\n';
+        }
+        html += '</div>';
+
+        // C) Antibióticos (Anthonisen)
+        var treatAbx = false;
+        var abxReason = '';
+
+        if (d.symptomPurulence && (d.symptomDyspnea || d.symptomSputumVol)) {
+          treatAbx = true;
+          abxReason = 'Purulencia + empeoramiento de disnea y/o volumen esputo (Anthonisen tipo I/II)';
+        } else if (d.symptomPurulence && d.temp > 38) {
+          treatAbx = true;
+          abxReason = 'Purulencia + fiebre > 38ºC';
+        }
+
+        if (treatAbx) {
+          html += '<div class="rx-card rx-abx">';
+          html += '<div class="rx-title">🦠 Antibiótico indicado</div>';
+          html += '<div class="rx-note" style="margin-bottom:.4rem;">Criterio: ' + abxReason + '</div>';
+
+          if (d.riskPseudomonas) {
+            html += '<div class="rx-dose"><span class="rx-drug">Ciprofloxacino</span> 750 mg cada 12h. Duración: <strong>5-7 días</strong>.</div>';
+            html += '<div class="rx-note">Solicitar cultivo de esputo si es viable. Riesgo de Pseudomonas confirmado.</div>';
+            report += 'ANTIBIÓTICO: Ciprofloxacino 750 mg/12h × 5-7 días (riesgo Pseudomonas). Solicitar cultivo esputo.\n';
+          } else if (d.allergyBeta) {
+            html += '<div class="rx-dose"><span class="rx-drug">Levofloxacino</span> 500 mg cada 24h. Duración: <strong>5 días</strong>.</div>';
+            html += '<div class="rx-note">Alternativa por alergia a Betalactámicos.</div>';
+            report += 'ANTIBIÓTICO: Levofloxacino 500 mg/24h × 5 días (alergia betalactámicos).\n';
+          } else {
+            var duracion = d.severeCopd ? '7 días' : '5 días';
+            html += '<div class="rx-dose"><span class="rx-drug">Amoxicilina/Ác. Clavulánico</span> 875/125 mg cada 8h. Duración: <strong>' + duracion + '</strong>.</div>';
+            if (d.severeCopd) {
+              html += '<div class="rx-note">Duración extendida a 7 días por EPOC grave basal (FEV₁ < 50%).</div>';
+            }
+            report += 'ANTIBIÓTICO: Amoxicilina/Clavulánico 875/125 mg/8h × ' + duracion + (d.severeCopd ? ' (EPOC grave)' : '') + '.\n';
+          }
+          html += '</div>';
+        } else {
+          html += '<div class="rx-card rx-noabx">';
+          html += '<div class="rx-title">🦠 Antibióticos</div>';
+          if (!d.symptomPurulence) {
+            html += '<div class="rx-dose" style="color:var(--green);">Generalmente <strong>NO indicado</strong> antibiótico (ausencia de purulencia del esputo).</div>';
+            html += '<div class="rx-note">GOLD 2025: La purulencia del esputo es el predictor más fiable de infección bacteriana en agudización de EPOC.</div>';
+            report += 'ANTIBIÓTICO: No indicado (ausencia de purulencia).\n';
+          } else {
+            html += '<div class="rx-dose" style="color:var(--green);">No cumple criterios para antibioterapia (purulencia aislada sin empeoramiento de disnea, volumen ni fiebre).</div>';
+            report += 'ANTIBIÓTICO: No indicado (criterios Anthonisen no cumplidos).\n';
+          }
+          html += '</div>';
+        }
+
+        return { html: html, report: report };
+      }
+
+      // ── PLAN DE ACCIÓN + DERIVACIÓN INTEGRADA ──
+      function actionPlan(d, severity) {
+        var html = '';
+        if (severity.level === 'grave') {
+          html += '<div class="plan-card plan-grave">';
+          html += '<h4>🚨 DERIVACIÓN URGENTE A HOSPITAL</h4>';
+          html += '<p>Llamar al <strong>112 / Ambulancia medicalizada</strong>. Estabilizar al paciente mientras llega:</p>';
+          html += '<ul>';
+          html += '<li>Oxígeno suplementario si SatO₂ < 90% (objetivo 88-92%)</li>';
+          html += '<li>Salbutamol nebulizado 2.5 mg + Ipratropio 0.5 mg</li>';
+          html += '<li>Considerar corticoide IV si es posible</li>';
+          html += '<li>Monitorización continua de constantes</li>';
+          html += '</ul>';
+          html += '<div style="margin-top:.6rem;padding:.5rem .7rem;background:rgba(239,68,68,.12);border-radius:6px;font-size:.78rem;">';
+          html += '<strong>Criterios de derivación hospitalaria cumplidos:</strong><ul style="margin:.3rem 0 0 1rem;">';
+          if (d.redFlagMental) html += '<li>Confusión / letargia / agitación</li>';
+          if (d.redFlagHemo) html += '<li>Inestabilidad hemodinámica</li>';
+          if (d.sato2 < 90) html += '<li>SatO₂ < 90% (' + d.sato2 + '%)</li>';
+          html += '</ul></div>';
+          html += '</div>';
+        } else if (severity.level === 'moderada') {
+          html += '<div class="plan-card plan-moderada">';
+          html += '<h4>⚠️ Observación / Tratamiento Ambulatorio Intensivo</h4>';
+          html += '<ul>';
+          html += '<li><strong>Observación en centro de salud</strong> (2-4 horas) con reevaluación de constantes</li>';
+          html += '<li>Si mejora → alta con tratamiento ambulatorio y <strong>revisión en 24-48 horas</strong></li>';
+          html += '<li>Si no mejora o empeora → <strong style="color:#FCA5A5;">derivar a Urgencias hospitalarias</strong></li>';
+          html += '<li>Signos de alarma: aumento de disnea, confusión, fiebre alta, cianosis</li>';
+          html += '</ul>';
+          html += '<div style="margin-top:.6rem;padding:.5rem .7rem;background:rgba(245,158,11,.1);border-radius:6px;font-size:.78rem;">';
+          html += '<strong>📌 Valorar derivación a Neumología si:</strong><ul style="margin:.3rem 0 0 1rem;">';
+          html += '<li>Fracaso terapéutico tras 48-72h de tratamiento ambulatorio</li>';
+          html += '<li>≥ 2 agudizaciones moderadas en el último año</li>';
+          if (d.severeCopd) html += '<li>EPOC grave basal (FEV₁ < 50%) — ⚠️ presente</li>';
+          if (d.riskPseudomonas) html += '<li>Riesgo de Pseudomonas — requiere seguimiento especializado</li>';
+          html += '<li>Sospecha de complicación (neumotórax, TEP, neumonía)</li>';
+          html += '</ul></div>';
+          html += '</div>';
+        } else {
+          html += '<div class="plan-card plan-leve">';
+          html += '<h4>✅ Manejo Domiciliario — Seguimiento en Atención Primaria</h4>';
+          html += '<ul>';
+          html += '<li>Seguimiento en consulta de AP en <strong>48-72 horas</strong></li>';
+          html += '<li>Si empeoran los síntomas, acudir de nuevo al centro de salud o Urgencias</li>';
+          html += '<li>Asegurar técnica inhalatoria correcta y adherencia al tratamiento</li>';
+          html += '<li>Vigilar signos de alarma: aumento de disnea, somnolencia, fiebre persistente</li>';
+          html += '</ul>';
+          html += '<div style="margin-top:.6rem;padding:.5rem .7rem;background:rgba(34,197,94,.08);border-radius:6px;font-size:.78rem;">';
+          html += '<strong>No requiere derivación urgente.</strong> Control habitual en Atención Primaria.';
+          if (d.severeCopd) html += '<br>ℹ️ Considerar derivación programada a Neumología por EPOC grave basal.';
+          html += '</div>';
+          html += '</div>';
+        }
+        return html;
+      }
+
+      // ── RENDER EXACERBATION RESULTS ──
+      var exTeachingToggle = $('exTeachingMode');
+      var exTeachingToggleForm = $('exTeachingModeForm');
+      var exTeachingOn = false;
+
+      function syncTeachingMode(checked) {
+        exTeachingOn = checked;
+        exTeachingToggle.checked = checked;
+        exTeachingToggleForm.checked = checked;
+        document.querySelectorAll('#exac-result-body .teach-block').forEach(function (el) {
+          el.classList.toggle('visible', exTeachingOn);
+        });
+      }
+
+      exTeachingToggle.addEventListener('change', function () { syncTeachingMode(this.checked); });
+      exTeachingToggleForm.addEventListener('change', function () { syncTeachingMode(this.checked); });
+
+      // Pseudomonas info expand
+      $('btnPseudoInfo').addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        $('pseudoInfoBox').classList.toggle('open');
+      });
+
+      function renderExacResults(d) {
+        var severity = classifySeverity(d);
+        var rx = exacTreatment(d, severity);
+        var plan = actionPlan(d, severity);
+        var anthonisenCount = (d.symptomDyspnea ? 1 : 0) + (d.symptomSputumVol ? 1 : 0) + (d.symptomPurulence ? 1 : 0);
+        var tVis = exTeachingOn ? ' visible' : '';
+
+        var html = '<div class="exac-results-grid">';
+
+        // ── COL 1: Severity badge ──
+        html += '<div class="result-block" style="text-align:center;">';
+        html += '<h3>Gravedad de la Agudización</h3>';
+        html += '<div class="severity-badge severity-' + severity.level + '">';
+        html += (severity.level === 'grave' ? '🚨' : severity.level === 'moderada' ? '⚠️' : '✅') + ' ';
+        html += severity.label + '</div>';
+        html += '<ul class="criteria-list" style="text-align:left;margin-top:.6rem;">';
+        severity.reasons.forEach(function (r) { html += '<li>' + r + '</li>'; });
+        html += '</ul>';
+        html += '<div class="teach-block' + tVis + '">';
+        html += '<strong>¿Por qué esta gravedad?</strong> ';
+        if (severity.level === 'grave') {
+          html += 'La presencia de <strong>red flags</strong> (alteración del nivel de consciencia, inestabilidad hemodinámica, SatO₂ < 90%) indica una agudización potencialmente mortal que requiere atención hospitalaria urgente (GOLD 2025, Cap. 5).';
+        } else if (severity.level === 'moderada') {
+          html += 'Se clasifica como moderada al cumplir <strong>≥ 3 de 4 criterios</strong>: disnea EVA ≥ 5, FR ≥ 24, FC ≥ 95, SatO₂ < 92%. Estos parámetros reflejan un trabajo respiratorio significativo con riesgo de deterioro.';
+        } else {
+          html += 'No cumple criterios de gravedad ni moderada. Las agudizaciones leves representan el <strong>80% de las agudizaciones</strong> y pueden manejarse ambulatoriamente con ajuste de medicación (GOLD 2025).';
+        }
+        html += '</div>';
+        html += '</div>';
+
+        // ── COL 2: Anthonisen ──
+        html += '<div class="result-block">';
+        html += '<h3>🔬 Criterios de Anthonisen</h3>';
+        html += '<div style="display:flex;gap:.5rem;flex-wrap:wrap;margin:.4rem 0;">';
+        html += '<span class="chip ' + (d.symptomDyspnea ? 'chip-high' : 'chip-low') + '">' + (d.symptomDyspnea ? '✓' : '✗') + ' Disnea</span>';
+        html += '<span class="chip ' + (d.symptomSputumVol ? 'chip-high' : 'chip-low') + '">' + (d.symptomSputumVol ? '✓' : '✗') + ' Vol. esputo</span>';
+        html += '<span class="chip ' + (d.symptomPurulence ? 'chip-high' : 'chip-low') + '">' + (d.symptomPurulence ? '✓' : '✗') + ' Purulencia</span>';
+        html += '</div>';
+        html += '<p style="font-size:.78rem;color:var(--text-dim);margin-top:.3rem;">Tipo Anthonisen: ';
+        if (anthonisenCount === 3) html += '<strong>Tipo I</strong> (3 síntomas)';
+        else if (anthonisenCount === 2) html += '<strong>Tipo II</strong> (2 síntomas)';
+        else if (anthonisenCount === 1) html += '<strong>Tipo III</strong> (1 síntoma)';
+        else html += 'No cumple criterios';
+        html += '</p>';
+        html += '<div class="teach-block' + tVis + '">';
+        html += '<strong>Criterios de Anthonisen (1987):</strong> Clasifican la agudización según 3 síntomas cardinales: aumento de disnea, aumento del volumen del esputo y esputo purulento. Un <strong>Tipo I (3/3)</strong> tiene la mayor probabilidad de etiología bacteriana (~60%). La <strong>purulencia</strong> es el predictor individual más importante de infección bacteriana y es el criterio clave para indicar antibióticos (GOLD 2025).';
+        html += '</div>';
+        html += '</div>';
+
+        // ── FULL WIDTH: Treatment ──
+        html += '<div class="result-block full-width">';
+        html += '<h3>💊 Tratamiento Farmacológico</h3>';
+        html += rx.html;
+        html += '<div class="teach-block' + tVis + '">';
+        html += '<strong>Lógica terapéutica:</strong><br>';
+        html += '• <strong>Broncodilatadores:</strong> En toda agudización leve-moderada, el primer paso es intensificar SABA (salbutamol). Se usa con cámara espaciadora por su eficacia equiparable a nebulización y menor riesgo de efectos secundarios.<br>';
+        if (severity.level === 'moderada' || severity.level === 'grave') {
+          html += '• <strong>Corticoides sistémicos (INFAC Vol.33):</strong> Prednisona 30-40 mg × 5 días. Los estudios REDUCE y GOLD 2025 demuestran que <strong>5 días son suficientes</strong> y tan eficaces como pautas de 14 días, con menos efectos adversos. No se necesita pauta descendente.<br>';
+        }
+        if (d.symptomPurulence) {
+          html += '• <strong>Antibióticos:</strong> La indicación depende de la combinación purulencia + otros síntomas cardinales (Anthonisen). ';
+          if (d.riskPseudomonas) {
+            html += 'Se cubre Pseudomonas con ciprofloxacino por factores de riesgo presentes. ';
+          } else if (d.allergyBeta) {
+            html += 'Se usa levofloxacino por alergia a betalactámicos. ';
+          } else {
+            html += 'Amoxicilina/clavulánico es la primera línea en agudización sin riesgo de Pseudomonas ni alergia. ';
+          }
+        } else {
+          html += '• <strong>Antibióticos:</strong> Sin purulencia de esputo, la probabilidad de infección bacteriana es baja y el antibiótico no aporta beneficio (NNT muy alto).<br>';
+        }
+        html += '</div>';
+        html += '</div>';
+
+        // ── FULL WIDTH: Plan de Acción + Derivación ──
+        html += '<div class="result-block full-width">';
+        html += '<h3>📋 Plan de Acción y Derivación</h3>';
+        html += plan;
+        html += '<div class="teach-block' + tVis + '">';
+        html += '<strong>Criterios de derivación:</strong><br>';
+        if (severity.level === 'grave') {
+          html += 'La <strong>derivación hospitalaria urgente</strong> es indiscutible ante red flags: alteración del sensorio, inestabilidad hemodinámica o hipoxemia grave (SatO₂ < 90%). Estos pacientes requieren monitorización, posible ventilación no invasiva y gasometría arterial que no están disponibles en AP.';
+        } else if (severity.level === 'moderada') {
+          html += 'La agudización moderada puede manejarse en AP con observación. Se recomienda <strong>derivación a Neumología</strong> si: fracaso terapéutico tras 48-72h, ≥ 2 agudizaciones moderadas/año, FEV₁ < 50%, o sospecha de complicación. Si la clínica empeora (aparición de red flags), pasar a derivación hospitalaria urgente.';
+        } else {
+          html += 'Las agudizaciones leves se manejan <strong>ambulatoriamente</strong>. Sólo un 5-10% requerirá escalada. Es fundamental la revisión a las 48-72h para confirmar mejoría y ajustar tratamiento si es necesario.';
+        }
+        html += '</div>';
+        html += '</div>';
+
+        // ── Constantes resumen visual (premium) ──
+        html += '<div class="result-block full-width">';
+        html += '<h3 style="text-align:center;margin-bottom:.6rem;">📊 Resumen de Constantes</h3>';
+        html += '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.6rem;">';
+        var vitals = [
+          { label: 'Disnea EVA', value: d.disnea, unit: '/10', abnormal: d.disnea >= 5, icon: '😮‍💨' },
+          { label: 'Freq. Resp.', value: d.fr, unit: ' rpm', abnormal: d.fr >= 24, icon: '🫁' },
+          { label: 'Freq. Card.', value: d.fc, unit: ' lpm', abnormal: d.fc >= 95, icon: '💓' },
+          { label: 'SatO₂', value: d.sato2, unit: '%', abnormal: d.sato2 < 92, icon: '🩸' },
+          { label: 'Temperatura', value: d.temp, unit: 'ºC', abnormal: d.temp > 38, icon: '🌡️' }
+        ];
+        vitals.forEach(function (v) {
+          var borderColor = v.abnormal ? 'rgba(239,68,68,.5)' : 'rgba(34,197,94,.3)';
+          var valColor = v.abnormal ? '#FCA5A5' : '#86EFAC';
+          var status = v.abnormal ? '⬆' : '✓';
+          html += '<div style="background:rgba(15,23,42,.5);backdrop-filter:blur(8px);border:1px solid rgba(148,163,184,.1);border-left:3px solid ' + borderColor + ';border-radius:10px;padding:.65rem .8rem;text-align:center;">';
+          html += '<div style="font-size:.95rem;margin-bottom:.2rem;">' + v.icon + '</div>';
+          html += '<div style="font-size:.62rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.6px;font-weight:600;">' + v.label + '</div>';
+          html += '<div style="font-size:1.3rem;font-weight:800;color:' + valColor + ';margin:.15rem 0;font-family:Outfit,sans-serif;">' + v.value + '<span style="font-size:.7rem;font-weight:500;color:var(--text-dim);">' + v.unit + '</span></div>';
+          html += '<div style="font-size:.6rem;color:' + valColor + ';font-weight:600;">' + status + '</div>';
+          html += '</div>';
+        });
+        html += '</div>';
+        html += '</div>';
+
+        html += '</div>'; // close grid
+
+        exacResultBody.innerHTML = html;
+        cardExResult.classList.add('visible');
+
+        // Generate report
+        var today = new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        var r = '=== AGUDIZACIÓN EPOC (EPOC-Decide ' + today + ') ===\n';
+        r += 'Constantes: FR ' + d.fr + ' rpm | FC ' + d.fc + ' lpm | SatO₂ ' + d.sato2 + '% | Temp ' + d.temp + 'ºC | Disnea EVA ' + d.disnea + '/10\n';
+        r += 'Anthonisen: ' + (d.symptomDyspnea ? 'Disnea↑' : '') + (d.symptomSputumVol ? ' Volumen↑' : '') + (d.symptomPurulence ? ' PURULENCIA' : '') + ' (Tipo ' + (anthonisenCount >= 3 ? 'I' : anthonisenCount === 2 ? 'II' : anthonisenCount === 1 ? 'III' : 'N/A') + ')\n';
+        if (d.riskPseudomonas) r += 'Riesgo Pseudomonas: SÍ\n';
+        if (d.allergyBeta) r += 'Alergia Betalactámicos: SÍ\n';
+        if (d.severeCopd) r += 'EPOC Grave basal: SÍ\n';
+        if (d.redFlagMental) r += '🚨 RED FLAG: Confusión/letargia/agitación\n';
+        if (d.redFlagHemo) r += '🚨 RED FLAG: Inestabilidad hemodinámica\n';
+        r += '\nGRAVEDAD: ' + severity.label + '\n';
+        r += 'Criterios: ' + severity.reasons.join('; ') + '\n\n';
+        r += rx.report + '\n';
+        if (severity.level === 'grave') {
+          r += 'DERIVACIÓN: URGENTE A HOSPITAL (112). Estabilizar y trasladar.\n';
+        } else if (severity.level === 'moderada') {
+          r += 'PLAN: Observación en centro de salud o domicilio. Revisión en 24-48h.\n';
+          r += 'DERIVACIÓN: Valorar Neumología si fracaso terapéutico, exacerbaciones frecuentes o EPOC grave.\n';
+        } else {
+          r += 'PLAN: Manejo domiciliario. Revisión AP en 48-72h.\n';
+          r += 'DERIVACIÓN: No urgente. Control habitual en AP.\n';
+        }
+        r += '\n(Generado con EPOC-Decide · GOLD 2025 + INFAC Vol.33 · Verificar con guías completas)';
+
+        exReportArea.value = r;
+        cardExReport.classList.add('visible');
+
+        cardExResult.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      // ── CLEAR EXACERBATION ──
+      function clearExac() {
+        exDisneaSlider.value = 0;
+        exDisneaVal.textContent = '0';
+        [exFR, exFC, exSatO2, exTemp].forEach(function (el) { el.value = ''; el.classList.remove('invalid'); });
+        [symDyspnea, symSputumVol, symPurulence, riskPseudomonas, allergyBeta, severeCopd, redMental, redHemo].forEach(function (el) { el.checked = false; });
+        exErrorBox.classList.remove('visible');
+        cardExResult.classList.remove('visible');
+        cardExReport.classList.remove('visible');
+        exacResultBody.innerHTML = '';
+        exReportArea.value = '';
+      }
+
+      // ── EVENT LISTENERS EXACERBATION ──
+      $('btnExCalc').addEventListener('click', function () {
+        var data = validateExac();
+        if (data) renderExacResults(data);
+      });
+      $('btnExClear').addEventListener('click', clearExac);
+
+      $('btnExCopy').addEventListener('click', function () {
+        exReportArea.select();
+        exReportArea.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(exReportArea.value).then(function () {
+          var fb = $('exCopyFeedback');
+          fb.classList.add('show');
+          setTimeout(function () { fb.classList.remove('show'); }, 2000);
+        }).catch(function () {
+          document.execCommand('copy');
+          var fb = $('exCopyFeedback');
+          fb.classList.add('show');
+          setTimeout(function () { fb.classList.remove('show'); }, 2000);
+        });
+      });
+
+      // Enter key support for exac form
+      document.querySelectorAll('#mode-agudizacion input[type="number"]').forEach(function (el) {
+        el.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); $('btnExCalc').click(); }
+        });
+      });
+
+    })();
+  </script>
+</body>
+
+</html>
